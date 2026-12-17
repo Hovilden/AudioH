@@ -1,0 +1,143 @@
+LICENCIA PROPIETARIA DE AUDIOH v1.0
+Copyright (c) 2026 Hovilden. Todos los derechos reservados.
+
+Esta licencia se aplica al código fuente original de AudioH, su interfaz, textos,
+iconos, avatar, documentación, nombre, logotipos y binarios oficiales (en
+adelante, el "Software"), con excepción de los componentes de terceros
+indicados en THIRD_PARTY_NOTICES.md, que conservan sus propias licencias.
+
+1. CÓDIGO VISIBLE, NO SOFTWARE LIBRE
+El repositorio de AudioH es público únicamente para permitir la consulta del
+código, la transparencia técnica y la descarga de los instaladores oficiales.
+La publicación del código no implica cesión ni concesión de derechos de autor,
+de propiedad intelectual ni de licencia alguna distintos de los expresamente
+indicados en este documento. AudioH no es software libre ni de código abierto.
+
+2. USO PERMITIDO
+Se permite descargar y ejecutar los instaladores oficiales sin modificar para
+uso personal y no comercial en dispositivos propios, y compartir únicamente el
+enlace oficial al repositorio o a las publicaciones de AudioH. Se permite
+consultar el código fuente publicado en el repositorio oficial con fines
+informativos.
+
+3. RESTRICCIONES
+Sin autorización previa y por escrito de Hovilden, no se permite:
+  a) copiar, reproducir, reutilizar ni incorporar el código fuente, iconos,
+     textos, arte, avatar o documentación de AudioH en otro proyecto o
+     producto;
+  b) modificar, adaptar, traducir, descompilar, aplicar ingeniería inversa
+     (salvo en la medida en que la ley aplicable lo permita de forma
+     imperativa) ni crear obras derivadas basadas en el Software;
+  c) publicar, distribuir, sublicenciar, vender, alquilar, ceder o poner a
+     disposición de terceros el código fuente o binarios modificados;
+  d) publicar forks, réplicas o versiones renombradas del proyecto;
+  e) eliminar, ocultar o alterar los avisos de copyright, licencia o autoría;
+  f) usar los nombres, logotipos, iconos o identidad visual de AudioH o de
+     Hovilden de forma que sugiera afiliación, patrocinio o respaldo; o
+  g) vender, revender o empaquetar el Software en productos o servicios de
+     pago.
+
+4. COMPONENTES DE TERCEROS
+Algunos componentes incluidos o adaptados —como PC Audio Stream to Phone
+(AS2P), la tipografía Manrope, Opus, Oboe, AndroidX/Jetpack Compose,
+Rust/Tokio, Tauri, WebView2 y el loader «Tricky Turtle» de Smit-Prajapati
+(Uiverse.io)— están sujetos a sus propias licencias, que se conservan en
+THIRD_PARTY_NOTICES.md y en los archivos de aviso correspondientes. Dichas
+licencias prevalecen únicamente sobre esos componentes y no conceden permiso
+alguno sobre el resto del Software original de AudioH.
+
+5. CONTRIBUCIONES
+Salvo pacto previo por escrito en contrario, cualquier idea, sugerencia,
+parche o contribución que se envíe a Hovilden podrá ser utilizada, adaptada y
+publicada por Hovilden sin restricción ni compensación.
+
+6. TERMINACIÓN
+El incumplimiento de esta licencia extingue automáticamente el permiso de uso
+de los instaladores oficiales y de consulta del código. Al producirse la
+terminación, deberás eliminar todas las copias del Software en tu posesión.
+
+7. SIN GARANTÍA Y LIMITACIÓN DE RESPONSABILIDAD
+EL SOFTWARE SE PROPORCIONA "TAL CUAL", SIN GARANTÍAS DE NINGÚN TIPO, EXPRESAS
+O IMPLÍCITAS, INCLUIDAS, ENTRE OTRAS, LAS DE COMERCIABILIDAD, IDONEIDAD PARA
+UN FIN CONCRETO Y AUSENCIA DE INFRACCIÓN. EN LA MEDIDA MÁXIMA PERMITIDA POR LA
+LEY APLICABLE, HOVILDEN NO SERÁ RESPONSABLE DE NINGÚN DAÑO DIRECTO,
+INDIRECTO, INCIDENTAL, ESPECIAL, EJEMPLAR O CONSECUENTE DERIVADO DEL USO O DE
+LA IMPOSIBILIDAD DE USO DEL SOFTWARE. El uso de AudioH es bajo tu propia
+responsabilidad.
+
+8. CONTACTO PARA PERMISOS
+Para solicitar autorización para reutilizar, modificar, distribuir o licenciar
+el Software, contacta con Hovilden en https://linktr.ee/hovil.
+
+================================================================================
+
+AUDIOH PROPRIETARY LICENSE v1.0
+Copyright (c) 2026 Hovilden. All rights reserved.
+
+This license applies to the original AudioH source code, interface, texts,
+icons, avatar, documentation, name, logos and official binaries (the
+"Software"), except for the third-party components listed in
+THIRD_PARTY_NOTICES.md, which remain under their own licenses.
+
+1. SOURCE-AVAILABLE, NOT OPEN SOURCE
+The AudioH repository is public solely to allow code inspection, technical
+transparency and downloading of the official installers. Publishing the code
+does not grant or transfer any copyright, intellectual property or license
+rights other than those expressly stated here. AudioH is not free or open
+source software.
+
+2. PERMITTED USE
+You may download and run the unmodified official installers for personal,
+non-commercial use on your own devices, and share only the official link to
+the AudioH repository or releases. You may inspect the source code published
+in the official repository for informational purposes.
+
+3. RESTRICTIONS
+Without prior written permission from Hovilden, you may not:
+  a) copy, reproduce, reuse or incorporate AudioH's source code, icons, texts,
+     artwork, avatar or documentation into another project or product;
+  b) modify, adapt, translate, decompile, reverse engineer (except to the
+     extent mandatorily permitted by applicable law) or create derivative
+     works based on the Software;
+  c) publish, distribute, sublicense, sell, rent, transfer or make available
+     to third parties the source code or modified binaries;
+  d) publish forks, replicas or renamed versions of the project;
+  e) remove, hide or alter copyright, license or authorship notices;
+  f) use AudioH's or Hovilden's names, logos, icons or visual identity in any
+     way suggesting affiliation, sponsorship or endorsement; or
+  g) sell, resell or package the Software in paid products or services.
+
+4. THIRD-PARTY COMPONENTS
+Some included or adapted components — such as PC Audio Stream to Phone
+(AS2P), the Manrope typeface, Opus, Oboe, AndroidX/Jetpack Compose,
+Rust/Tokio, Tauri, WebView2 and the "Tricky Turtle" loader by Smit-Prajapati
+(Uiverse.io) — are governed by their own licenses, preserved in
+THIRD_PARTY_NOTICES.md and the corresponding notice files. Those licenses
+apply only to those components and grant no rights over the rest of
+AudioH's original Software.
+
+5. CONTRIBUTIONS
+Unless otherwise agreed in writing, any idea, suggestion, patch or
+contribution sent to Hovilden may be used, adapted and published by Hovilden
+without restriction or compensation.
+
+6. TERMINATION
+Any breach of this license automatically terminates the permission to use the
+official installers and to inspect the code. Upon termination you must delete
+all copies of the Software in your possession.
+
+7. NO WARRANTY AND LIMITATION OF LIABILITY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED
+BY APPLICABLE LAW, HOVILDEN SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY OR CONSEQUENTIAL DAMAGES ARISING FROM THE USE
+OF OR INABILITY TO USE THE SOFTWARE. USE OF AUDIOH IS AT YOUR OWN RISK.
+
+8. PERMISSIONS CONTACT
+To request permission to reuse, modify, distribute or license the Software,
+contact Hovilden at https://linktr.ee/hovil.
+
+En caso de discrepancia entre ambas versiones, prevalece la versión en
+español. / In case of conflict between both versions, the Spanish version
+prevails.

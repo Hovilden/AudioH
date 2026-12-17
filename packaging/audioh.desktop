@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=AudioH
+GenericName=PC Audio to Phone
+Comment=Transmite el audio del PC al teléfono por la red local
+Exec=audioh
+Icon=audioh
+Terminal=false
+Categories=AudioVideo;Network;Audio;
+Keywords=audio;stream;phone;opus;lan;
+StartupNotify=true
+StartupWMClass=audioh

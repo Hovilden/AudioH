@@ -1,0 +1,998 @@
+// AudioH — compact desktop sender.
+// Deliberately quiet: one status panel, one action, three numbers.
+
+component StatCell inherits Rectangle {
+    in property <string> label: "";
+    in property <string> value: "";
+    in property <string> unit: "";
+    in property <color> tint: #f4f5f9;
+
+    background: transparent;
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        alignment: center;
+        spacing: 3px;
+
+        Text {
+            width: 100%;
+            text: root.label;
+            color: #656c7d;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1.0px;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            width: 100%;
+            spacing: 3px;
+            alignment: center;
+
+            Text {
+                text: root.value;
+                color: root.tint;
+                font-size: 17px;
+                font-weight: 700;
+            }
+
+            Text {
+                text: root.unit;
+                color: #656c7d;
+                font-size: 8px;
+                font-weight: 600;
+                vertical-alignment: bottom;
+            }
+        }
+    }
+}
+
+component ToggleRow inherits Rectangle {
+    in property <string> title: "";
+    in property <string> detail: "";
+    in property <bool> interactive: true;
+    in property <color> accent: #ff2f45;
+    in-out property <bool> checked: false;
+    callback toggled();
+
+    height: 50px;
+    background: transparent;
+
+    HorizontalLayout {
+        width: 100%;
+        alignment: space-between;
+        spacing: 14px;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+
+            Text {
+                text: root.title;
+                color: root.interactive ? #e9ebf2 : #656b7a;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            Text {
+                text: root.detail;
+                color: #6f7688;
+                font-size: 9px;
+            }
+        }
+
+        Rectangle {
+            width: 36px;
+            height: 20px;
+            border-radius: 10px;
+            background: root.checked && root.interactive ? root.accent : #2a2f3b;
+            animate background { duration: 160ms; }
+
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                y: 3px;
+                x: root.checked ? 19px : 3px;
+                border-radius: 7px;
+                background: root.interactive ? #ffffff : #8a8f9b;
+                animate x { duration: 160ms; easing: ease-in-out; }
+            }
+        }
+    }
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        enabled: root.interactive;
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "AudioH";
+    icon: @image-url("icon.png");
+    preferred-width: 392px;
+    preferred-height: 520px;
+    min-width: 392px;
+    max-width: 392px;
+    min-height: 520px;
+    max-height: 520px;
+    background: #0a0b0f;
+
+    in property <bool> custom_frame: false;
+    in property <bool> server_on: false;
+    in property <bool> connected: false;
+    in property <string> client_ip: "—";
+    in property <string> local_ip: "Conectando...";
+    in property <string> port_text: "12345";
+    in property <string> bitrate: "—";
+    in property <string> latency: "—";
+    in property <string> packets: "0";
+    in property <string> notice: "";
+    in property <float> level: 0.0;
+    in property <[float]> bars: [
+        0.10, 0.16, 0.24, 0.18, 0.32, 0.24, 0.42, 0.30, 0.52, 0.38,
+        0.60, 0.44, 0.72, 0.50, 0.64, 0.82, 0.58, 0.44, 0.66, 0.48,
+        0.74, 0.54, 0.62, 0.40, 0.50, 0.34, 0.42, 0.26, 0.34, 0.20,
+        0.28, 0.16, 0.22, 0.12, 0.18, 0.10, 0.14, 0.08, 0.12, 0.08
+    ];
+
+    in-out property <color> accent: #ff2f45;
+    in-out property <color> accent_soft: rgba(255, 47, 69, 0.18);
+    in-out property <color> accent_deep: #5c0c17;
+
+    in-out property <bool> redundancy: false;
+    in-out property <bool> startup: false;
+    in property <bool> startup_supported: true;
+
+    in-out property <bool> settings_open: false;
+    in-out property <bool> picker_open: false;
+    in property <float> pick_hue: 0.0;
+    in property <float> pick_sat: 1.0;
+    in property <float> pick_val: 1.0;
+    in property <color> pick_hue_color: #ff2f45;
+    in property <color> pick_preview: #ff2f45;
+    in property <string> pick_hex: "#FF2F45";
+
+    callback toggle_server();
+    callback copy_ip();
+    callback open_picker();
+    callback close_picker();
+    callback set_picker_hue(float);
+    callback set_picker_sv(float, float);
+    callback apply_picker();
+    callback open_settings();
+    callback close_settings();
+    callback toggle_redundancy(bool);
+    callback toggle_startup(bool);
+    callback minimize_window();
+    callback close_window();
+
+    no-frame: custom_frame;
+
+    animate accent { duration: 260ms; }
+    animate accent_soft { duration: 260ms; }
+    animate accent_deep { duration: 260ms; }
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: 0px;
+
+        // ---- custom Windows title bar ----------------------------------
+        if custom_frame : Rectangle {
+            width: 100%;
+            height: 44px;
+            background: #0a0b0f;
+
+            // The native winit move loop keeps Slint's pointer state intact.
+            // A plain click still reaches the controls drawn above this area.
+            WindowMoveArea {
+                x: 0;
+                y: 0;
+                width: parent.width - 92px;
+                height: parent.height;
+            }
+
+            HorizontalLayout {
+                x: 12px;
+                y: 0;
+                width: parent.width - 110px;
+                height: parent.height;
+                spacing: 9px;
+                alignment: start;
+
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 7px;
+                    clip: true;
+                    background: #120306;
+                    Image {
+                        width: 100%;
+                        height: 100%;
+                        source: @image-url("icon.png");
+                        image-fit: cover;
+                    }
+                }
+
+                Text {
+                    text: "AudioH";
+                    color: #d9dce5;
+                    font-size: 12px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle {
+                x: parent.width - 68px;
+                y: 7px;
+                width: 30px;
+                height: 30px;
+                border-radius: 8px;
+                background: min-touch.has-hover ? #1a1d26 : transparent;
+                animate background { duration: 120ms; }
+
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    text: "–";
+                    color: min-touch.has-hover ? #ffffff : #8b91a1;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                min-touch := TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    mouse-cursor: pointer;
+                    clicked => { root.minimize_window(); }
+                }
+            }
+
+            Rectangle {
+                x: parent.width - 36px;
+                y: 7px;
+                width: 30px;
+                height: 30px;
+                border-radius: 8px;
+                background: close-touch.has-hover ? #d9223c : transparent;
+                animate background { duration: 120ms; }
+
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    text: "×";
+                    color: close-touch.has-hover ? #ffffff : #8b91a1;
+                    font-size: 15px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                close-touch := TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    mouse-cursor: pointer;
+                    clicked => { root.close_window(); }
+                }
+            }
+
+            Rectangle {
+                x: 0;
+                y: 43px;
+                width: 100%;
+                height: 1px;
+                background: #1a1d25;
+            }
+        }
+
+        // ---- content ----------------------------------------------------
+        VerticalLayout {
+            width: 100%;
+            vertical-stretch: 1;
+            padding-left: 18px;
+            padding-right: 18px;
+            padding-top: 16px;
+            padding-bottom: 14px;
+            spacing: 14px;
+
+            // Status and waveform, one quiet panel.
+            Rectangle {
+                width: 100%;
+                height: 200px;
+                border-radius: 17px;
+                background: #11131a;
+                border-width: 1px;
+                border-color: root.connected ? root.accent_soft : #20242e;
+                clip: true;
+                animate border-color { duration: 260ms; }
+
+                Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    background: @radial-gradient(circle 210px at 338px 0px, root.accent_soft, transparent 72%);
+                    opacity: root.server_on ? 0.9 : 0.4;
+                    animate opacity { duration: 400ms; }
+                }
+
+                VerticalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding: 15px;
+                    spacing: 2px;
+
+                    HorizontalLayout {
+                        width: 100%;
+                        height: 18px;
+                        spacing: 7px;
+                        alignment: start;
+
+                        Rectangle {
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 4px;
+                            background: root.notice != "" ? #ff5c72 : (root.connected ? root.accent : (root.server_on ? #a84b5a : #4b5160));
+                            animate background { duration: 260ms; }
+                        }
+
+                        Text {
+                            text: root.notice != ""
+                                ? "ATENCIÓN"
+                                : (root.connected ? "EN VIVO" : (root.server_on ? "ESCUCHANDO" : "LISTO"));
+                            color: root.notice != "" ? #ff8c9b : (root.connected ? root.accent : (root.server_on ? #b48a92 : #737a8b));
+                            font-size: 10px;
+                            font-weight: 700;
+                            letter-spacing: 1.2px;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle { horizontal-stretch: 1; }
+
+                        Text {
+                            text: "UDP " + root.port_text;
+                            color: #555c6d;
+                            font-size: 9px;
+                            font-weight: 600;
+                            letter-spacing: 0.4px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 100%;
+                        height: 94px;
+
+                        HorizontalLayout {
+                            width: 100%;
+                            height: 100%;
+                            spacing: 3px;
+                            alignment: center;
+
+                            for value in root.bars : VerticalLayout {
+                                width: 4px;
+                                height: 100%;
+                                alignment: end;
+
+                                Rectangle {
+                                    width: 100%;
+                                    height: 5px + value * 76px;
+                                    border-radius: 2px;
+                                    background: @linear-gradient(180deg, root.accent 0%, root.accent_deep 100%);
+                                    opacity: root.server_on ? (0.34 + value * 0.66) : (0.15 + value * 0.18);
+                                    animate opacity { duration: 220ms; }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: 100%;
+                        text: root.notice != ""
+                            ? root.notice
+                            : (root.connected
+                                ? "Transmitiendo audio"
+                                : (root.server_on
+                                    ? "Esperando al teléfono"
+                                    : "Pulsa iniciar para compartir el audio"));
+                        color: root.notice != "" ? #ff8c9b : #8b92a3;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+
+                    Rectangle {
+                        width: 100%;
+                        height: 22px;
+
+                        HorizontalLayout {
+                            width: 100%;
+                            height: 100%;
+                            spacing: 8px;
+                            alignment: center;
+
+                            Text {
+                                text: root.connected ? root.client_ip : root.local_ip + ":" + root.port_text;
+                                color: #6f76a0;
+                                font-size: 9px;
+                                font-weight: 600;
+                                letter-spacing: 0.3px;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle { horizontal-stretch: 1; }
+
+                            Text {
+                                text: "COPIAR";
+                                color: copy-touch.has-hover ? root.accent : #565d6e;
+                                font-size: 9px;
+                                font-weight: 700;
+                                letter-spacing: 0.8px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        copy-touch := TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            mouse-cursor: pointer;
+                            clicked => { root.copy_ip(); }
+                        }
+                    }
+                }
+            }
+
+            // One primary action.
+            Rectangle {
+                width: 100%;
+                height: 50px;
+                border-radius: 13px;
+                background: root.server_on ? #171219 : root.accent;
+                border-width: 1px;
+                border-color: root.server_on ? root.accent_soft : root.accent;
+                animate background { duration: 180ms; }
+
+                Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    border-radius: 13px;
+                    background: rgba(255, 255, 255, 0.07);
+                    opacity: action-touch.has-hover ? 1.0 : 0.0;
+                    animate opacity { duration: 120ms; }
+                }
+
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    text: root.server_on ? "DETENER" : "INICIAR TRANSMISIÓN";
+                    color: root.server_on ? root.accent : #ffffff;
+                    font-size: 11px;
+                    font-weight: 800;
+                    letter-spacing: 1.5px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                action-touch := TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle_server(); }
+                }
+            }
+
+            // Three numbers, nothing more.
+            Rectangle {
+                width: 100%;
+                height: 64px;
+                border-radius: 14px;
+                background: #0f1118;
+                border-width: 1px;
+                border-color: #1f232d;
+
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+
+                    StatCell {
+                        horizontal-stretch: 1;
+                        label: "LATENCIA";
+                        value: root.connected ? root.latency : "—";
+                        unit: "ms";
+                        tint: root.connected ? root.accent : #8b92a3;
+                    }
+
+                    VerticalLayout {
+                        width: 1px;
+                        alignment: center;
+                        Rectangle { width: 1px; height: 24px; background: #242935; }
+                    }
+
+                    StatCell {
+                        horizontal-stretch: 1;
+                        label: "BITRATE";
+                        value: root.connected ? root.bitrate : "—";
+                        unit: "kbps";
+                    }
+
+                    VerticalLayout {
+                        width: 1px;
+                        alignment: center;
+                        Rectangle { width: 1px; height: 24px; background: #242935; }
+                    }
+
+                    StatCell {
+                        horizontal-stretch: 1;
+                        label: "PAQUETES";
+                        value: root.packets;
+                    }
+                }
+            }
+
+            Text {
+                width: 100%;
+                text: root.local_ip == "Sin red"
+                    ? "No se detectó una red local"
+                    : (root.connected
+                        ? "Enlace local · audio sin cifrar"
+                        : (root.server_on
+                            ? "El teléfono debe estar en la misma red"
+                            : "Conecta el teléfono a la misma red Wi-Fi"));
+                color: root.local_ip == "Sin red" ? #ff8c9b : #515868;
+                font-size: 9px;
+                horizontal-alignment: center;
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            // Footer: colour and the few optional settings.
+            HorizontalLayout {
+                width: 100%;
+                height: 24px;
+                alignment: space-between;
+                spacing: 8px;
+
+                Rectangle {
+                    width: 80px;
+                    height: 24px;
+                    background: transparent;
+
+                    HorizontalLayout {
+                        width: 100%;
+                        height: 100%;
+                        spacing: 6px;
+                        alignment: start;
+
+                        Rectangle {
+                            width: 10px;
+                            height: 10px;
+                            border-radius: 5px;
+                            background: root.accent;
+                            border-width: 1px;
+                            border-color: rgba(255, 255, 255, 0.35);
+                        }
+
+                        Text {
+                            text: "COLOR";
+                            color: color-touch.has-hover ? root.accent : #666d7d;
+                            font-size: 9px;
+                            font-weight: 700;
+                            letter-spacing: 1.0px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    color-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        clicked => { root.open_picker(); }
+                    }
+                }
+
+                Rectangle {
+                    width: 72px;
+                    height: 24px;
+                    background: transparent;
+
+                    Text {
+                        width: 100%;
+                        height: 100%;
+                        text: "AJUSTES";
+                        color: settings-touch.has-hover ? root.accent : #666d7d;
+                        font-size: 9px;
+                        font-weight: 700;
+                        letter-spacing: 1.0px;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                    }
+
+                    settings-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        clicked => { root.open_settings(); }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        border-width: 1px;
+        border-color: #1b1e27;
+    }
+
+    // ---- settings --------------------------------------------------------
+    if settings_open : Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(3, 4, 7, 0.76);
+
+        settings-backdrop := TouchArea {
+            width: 100%;
+            height: 100%;
+            clicked => { root.close_settings(); }
+        }
+
+        Rectangle {
+            width: 328px;
+            height: 238px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 17px;
+            background: #13151c;
+            border-width: 1px;
+            border-color: #2a2f3b;
+            clip: true;
+
+            TouchArea {
+                width: 100%;
+                height: 100%;
+                clicked => {}
+            }
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    width: 100%;
+                    alignment: space-between;
+
+                    Text {
+                        text: "Ajustes";
+                        color: #f0f2f7;
+                        font-size: 16px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 8px;
+                        background: settings-close.has-hover ? #232733 : #191c24;
+
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: "×";
+                            color: #9aa1b2;
+                            font-size: 14px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        settings-close := TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            mouse-cursor: pointer;
+                            clicked => { root.close_settings(); }
+                        }
+                    }
+                }
+
+                Rectangle { width: 100%; height: 1px; background: #232733; }
+
+                ToggleRow {
+                    width: 100%;
+                    title: "Doble envío";
+                    detail: "Más resistencia ante pérdidas de Wi-Fi";
+                    accent: root.accent;
+                    checked <=> root.redundancy;
+                    toggled => {
+                        root.toggle_redundancy(root.redundancy);
+                    }
+                }
+
+                ToggleRow {
+                    width: 100%;
+                    title: "Abrir al iniciar";
+                    detail: "Inicia AudioH con el sistema";
+                    interactive: root.startup_supported;
+                    accent: root.accent;
+                    checked <=> root.startup;
+                    toggled => {
+                        root.toggle_startup(root.startup);
+                    }
+                }
+
+                Rectangle { width: 100%; height: 1px; background: #232733; }
+
+                Text {
+                    width: 100%;
+                    text: "AudioH 1.0";
+                    color: #555c6c;
+                    font-size: 9px;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+
+    // ---- in-app HSV colour picker ---------------------------------------
+    if picker_open : Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(3, 4, 7, 0.76);
+
+        picker-backdrop := TouchArea {
+            width: 100%;
+            height: 100%;
+            clicked => { root.close_picker(); }
+        }
+
+        Rectangle {
+            width: 328px;
+            height: 276px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 17px;
+            background: #13151c;
+            border-width: 1px;
+            border-color: #2a2f3b;
+            clip: true;
+
+            TouchArea {
+                width: 100%;
+                height: 100%;
+                clicked => {}
+            }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    width: 100%;
+                    alignment: space-between;
+
+                    Text {
+                        text: "Color de acento";
+                        color: #f0f2f7;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 8px;
+                        background: picker-close.has-hover ? #232733 : #191c24;
+
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: "×";
+                            color: #9aa1b2;
+                            font-size: 14px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        picker-close := TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            mouse-cursor: pointer;
+                            clicked => { root.close_picker(); }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 100%;
+                    height: 104px;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: #2a3040;
+                    clip: true;
+
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        background: root.pick_hue_color;
+                    }
+
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        background: @linear-gradient(90deg, #ffffff 0%, rgba(255, 255, 255, 0) 100%);
+                    }
+
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        background: @linear-gradient(0deg, #000000 0%, rgba(0, 0, 0, 0) 100%);
+                    }
+
+                    Rectangle {
+                        width: 13px;
+                        height: 13px;
+                        border-radius: 7px;
+                        x: root.pick_sat * (parent.width - 13px);
+                        y: (1 - root.pick_val) * (parent.height - 13px);
+                        background: root.pick_preview;
+                        border-width: 2px;
+                        border-color: #ffffff;
+                    }
+
+                    sv-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        pointer-event(event) => {
+                            if ((event.kind == PointerEventKind.down && event.button == PointerEventButton.left)
+                                || (event.kind == PointerEventKind.move && sv-touch.pressed)) {
+                                root.set_picker_sv(
+                                    sv-touch.mouse-x / sv-touch.width,
+                                    1 - sv-touch.mouse-y / sv-touch.height
+                                );
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 100%;
+                    height: 13px;
+                    border-radius: 7px;
+                    clip: true;
+
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        background: @linear-gradient(90deg,
+                            #ff0000 0%, #ffff00 16.6%, #00ff00 33.3%,
+                            #00ffff 50%, #0000ff 66.6%, #ff00ff 83.3%, #ff0000 100%);
+                    }
+
+                    Rectangle {
+                        width: 9px;
+                        height: 13px;
+                        x: root.pick_hue * (parent.width - 9px);
+                        background: #ffffff;
+                        opacity: 0.9;
+                    }
+
+                    hue-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        pointer-event(event) => {
+                            if ((event.kind == PointerEventKind.down && event.button == PointerEventButton.left)
+                                || (event.kind == PointerEventKind.move && hue-touch.pressed)) {
+                                root.set_picker_hue(hue-touch.mouse-x / hue-touch.width);
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    width: 100%;
+                    height: 30px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 18px;
+                            height: 18px;
+                            border-radius: 6px;
+                            background: root.pick_preview;
+                            border-width: 1px;
+                            border-color: rgba(255, 255, 255, 0.45);
+                        }
+
+                        Text {
+                            text: root.pick_hex;
+                            color: #aeb5c6;
+                            font-size: 9px;
+                            font-weight: 700;
+                            letter-spacing: 0.3px;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 7px;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 68px;
+                            height: 28px;
+                            border-radius: 8px;
+                            background: cancel-touch.has-hover ? #1e2230 : #171a22;
+                            border-width: 1px;
+                            border-color: #2a3040;
+
+                            Text {
+                                width: 100%;
+                                height: 100%;
+                                text: "CANCELAR";
+                                color: #8d95a8;
+                                font-size: 9px;
+                                font-weight: 700;
+                                letter-spacing: 0.4px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            cancel-touch := TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                mouse-cursor: pointer;
+                                clicked => { root.close_picker(); }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 72px;
+                            height: 28px;
+                            border-radius: 8px;
+                            background: apply-touch.has-hover ? #202331 : #171b25;
+                            border-width: 1px;
+                            border-color: root.pick_preview;
+
+                            Text {
+                                width: 100%;
+                                height: 100%;
+                                text: "APLICAR";
+                                color: root.pick_preview;
+                                font-size: 9px;
+                                font-weight: 700;
+                                letter-spacing: 0.4px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            apply-touch := TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                mouse-cursor: pointer;
+                                clicked => { root.apply_picker(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

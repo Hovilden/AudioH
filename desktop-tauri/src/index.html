@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-motion="on">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#08090d">
+  <title>AudioH</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="loader.css">
+</head>
+<body>
+  <div id="app" data-state="idle">
+    <div class="window-frame" id="window-frame">
+
+    <header id="titlebar">
+      <div class="brand-wrap">
+        <img class="brand-icon" src="assets/icon.png" alt="">
+        <div class="brand">Audio<span>H</span></div>
+      </div>
+      <div class="titlebar-spacer"></div>
+      <button class="win-btn" id="settings-btn" title="Ajustes" aria-label="Abrir ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.2 13.4a7.6 7.6 0 0 0 0-2.8l1.7-1.3-1.8-3.1-2 .8a7.7 7.7 0 0 0-2.4-1.4L14.4 3h-3.6l-.3 2.6a7.7 7.7 0 0 0-2.4 1.4l-2-.8-1.8 3.1 1.7 1.3a7.6 7.6 0 0 0 0 2.8l-1.7 1.3 1.8 3.1 2-.8a7.7 7.7 0 0 0 2.4 1.4l.3 2.6h3.6l.3-2.6a7.7 7.7 0 0 0 2.4-1.4l2 .8 1.8-3.1-1.7-1.3Z"></path>
+        </svg>
+      </button>
+      <button class="win-btn" id="minimize-btn" title="Ocultar en la bandeja" aria-label="Minimizar">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"/></svg>
+      </button>
+      <button class="win-btn close" id="close-btn" title="Cerrar a la bandeja" aria-label="Cerrar">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>
+      </button>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-head">
+          <div class="status-pill">
+            <span class="status-dot"></span>
+            <span id="status-label" role="status" aria-live="polite">LISTO</span>
+          </div>
+          <div class="udp-chip">
+            <span>OPUS 48 kHz</span>
+            <span class="chip-sep"></span>
+            <span>UDP <b id="port-label">12345</b></span>
+          </div>
+        </div>
+
+        <h1 id="headline">Listo para transmitir</h1>
+        <p id="subline">Tu PC y tu teléfono, en la misma red.</p>
+
+        <div class="viz">
+          <div class="bars" id="bars" aria-hidden="true"></div>
+          <div class="wait-loader" id="wait-loader" aria-hidden="true">
+            <div class="wait-loader__box"></div>
+            <div class="wait-loader__box"></div>
+            <div class="wait-loader__box"></div>
+            <div class="wait-loader__box"></div>
+            <div class="wait-loader__box"></div>
+            <div class="wait-loader__logo">
+              <img src="assets/icon.png" alt="">
+            </div>
+          </div>
+        </div>
+
+        <div class="ip-row">
+          <div class="ip-meta">
+            <span class="ip-label" id="ip-label">TU IP</span>
+            <span class="ip-value" id="ip-value">Detectando…</span>
+          </div>
+          <button class="copy-btn" id="copy-btn" title="Copiar dirección">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.8A1.3 1.3 0 0 0 9.2 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8v5.4a1.3 1.3 0 0 0 1.3 1.3h1.7"/></svg>
+            <span>Copiar</span>
+          </button>
+        </div>
+      </section>
+
+      <button class="primary-btn" id="primary-btn">
+        <span class="primary-dot"></span>
+        <span id="primary-label">Iniciar transmisión</span>
+      </button>
+
+      <section class="stats" aria-label="Estadísticas">
+        <div class="stat">
+          <span class="stat-label">LATENCIA</span>
+          <div class="stat-value"><strong id="latency">—</strong><small>ms</small></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">BITRATE</span>
+          <div class="stat-value"><strong id="bitrate">—</strong><small>kbps</small></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">PAQUETES</span>
+          <div class="stat-value"><strong id="packets">0</strong></div>
+        </div>
+      </section>
+
+      <section class="audio-controls" aria-label="Controles de audio">
+        <div class="audio-control" id="remote-volume-control">
+          <div class="audio-control-head">
+            <label for="remote-volume">VOLUMEN DEL TELÉFONO</label>
+            <output id="remote-volume-value" for="remote-volume">—</output>
+          </div>
+          <input id="remote-volume" type="range" min="0" max="100" step="1" value="60" disabled>
+        </div>
+        <div class="audio-control">
+          <div class="audio-control-head">
+            <label for="boost">REFUERZO</label>
+            <output id="boost-value" for="boost">0 dB</output>
+          </div>
+          <input id="boost" type="range" min="0" max="12" step="1" value="0">
+        </div>
+      </section>
+
+      <div class="steps">
+        <div class="step" id="step-start"><span>1</span>Inicia aquí</div>
+        <div class="step-line"></div>
+        <div class="step" id="step-connect"><span>2</span>Conecta en Android</div>
+      </div>
+
+      <footer>
+        <button class="footer-btn" id="color-btn" title="Color de acento">
+          <span class="accent-dot"></span>
+          <span>Color</span>
+        </button>
+        <span class="footer-meta">AES-256-GCM · v1.6.0</span>
+      </footer>
+    </main>
+    </div>
+  </div>
+
+  <div class="overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-hidden="true">
+    <div class="modal settings-modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-eyebrow">AudioH</div>
+          <h2 id="settings-title">Ajustes</h2>
+        </div>
+        <button class="modal-close" data-close="settings-modal" aria-label="Cerrar ajustes">×</button>
+      </div>
+
+      <div class="settings-tabs" role="tablist" aria-label="Secciones de ajustes">
+        <button class="settings-tab active" data-settings-tab="general" role="tab" aria-selected="true">General</button>
+        <button class="settings-tab" data-settings-tab="appearance" role="tab" aria-selected="false">Personalización</button>
+        <button class="settings-tab" data-settings-tab="about" role="tab" aria-selected="false">Sobre AudioH</button>
+      </div>
+
+      <div class="settings-body" id="settings-body">
+        <section class="settings-panel active" data-settings-panel="general" role="tabpanel">
+          <div class="settings-group-label">INICIO</div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-title">Abrir al iniciar</div>
+              <div class="setting-desc" id="startup-desc">Inicia AudioH con el sistema</div>
+            </div>
+            <button class="switch" id="startup-toggle" role="switch" aria-checked="false"><span></span></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-title">Iniciar transmisión al abrir</div>
+              <div class="setting-desc">Escucha desde el primer segundo, sin pulsar Iniciar</div>
+            </div>
+            <button class="switch" id="start-stream-toggle" role="switch" aria-checked="false"><span></span></button>
+          </div>
+
+          <div class="settings-group-label">CONEXIÓN</div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-title">Doble envío</div>
+              <div class="setting-desc">Más resistencia ante pérdidas de Wi-Fi</div>
+            </div>
+            <button class="switch" id="redundancy-toggle" role="switch" aria-checked="false"><span></span></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-title">Solo una IP</div>
+              <div class="setting-desc">Rechaza cualquier otro dispositivo de la red</div>
+            </div>
+            <button class="switch" id="allowed-ip-toggle" role="switch" aria-checked="false"><span></span></button>
+          </div>
+          <div class="setting-ip-row" id="allowed-ip-row">
+            <input id="allowed-ip-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
+                   placeholder="192.168.1.50" aria-label="IP permitida">
+            <span>IP del teléfono</span>
+          </div>
+
+          <div class="settings-group-label">SESIÓN</div>
+          <div class="setting-row static">
+            <div class="setting-copy">
+              <div class="setting-title">Cifrado de sesión</div>
+              <div class="setting-desc">Audio y control protegidos en la red local</div>
+            </div>
+            <span class="security-badge">AES-256-GCM</span>
+          </div>
+        </section>
+
+        <section class="settings-panel" data-settings-panel="appearance" role="tabpanel" hidden>
+          <div class="settings-group-label">TEMA</div>
+          <div class="segmented" id="theme-seg" role="group" aria-label="Tema de la interfaz">
+            <button data-theme-value="dark">Oscuro</button>
+            <button data-theme-value="light">Claro</button>
+            <button data-theme-value="auto">Auto</button>
+          </div>
+
+          <div class="accordion" id="profile-accordion">
+            <button class="accordion-head" id="profile-toggle" aria-expanded="false" aria-controls="profile-panel">
+              <span class="accordion-copy">
+                <span class="accordion-title">Perfil de color</span>
+                <span class="accordion-current" id="profile-current">Original</span>
+              </span>
+              <svg class="accordion-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </button>
+            <div class="accordion-panel" id="profile-panel">
+              <div class="profile-grid" id="profile-grid" role="group" aria-label="Perfil de color"></div>
+              <p class="field-hint" id="profile-hint"></p>
+            </div>
+          </div>
+
+          <div class="settings-group-label">COLOR DE ACENTO</div>
+          <div class="accent-presets" id="accent-presets" role="group" aria-label="Colores de acento"></div>
+          <button class="wide-btn" id="settings-color"><span class="accent-dot"></span>Elegir un color exacto</button>
+
+          <div class="settings-group-label">INTERFAZ</div>
+          <div class="field">
+            <div class="field-head">
+              <label for="ui-brightness">Brillo de la interfaz</label>
+              <output id="ui-brightness-value">100%</output>
+            </div>
+            <input id="ui-brightness" type="range" min="60" max="140" step="1" value="100">
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="ui-font-size">Tamaño de letra</label>
+              <output id="ui-font-size-value">120%</output>
+            </div>
+            <input id="ui-font-size" type="range" min="90" max="140" step="1" value="120">
+          </div>
+
+          <div class="settings-group-label">ESQUINAS</div>
+          <div class="segmented" id="corner-seg" role="group" aria-label="Estilo de esquinas">
+            <button data-corner-value="compact">Compacto</button>
+            <button data-corner-value="soft">Suave</button>
+            <button data-corner-value="round">Redondo</button>
+          </div>
+
+          <div class="settings-group-label">MOVIMIENTO</div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-title">Animaciones</div>
+              <div class="setting-desc">Transiciones, ondas y cambios de estado</div>
+            </div>
+            <button class="switch" id="animations-toggle" role="switch" aria-checked="true"><span></span></button>
+          </div>
+
+          <button class="wide-btn subtle reset-appearance" id="appearance-reset">Restablecer apariencia</button>
+        </section>
+
+        <section class="settings-panel about-panel-section" data-settings-panel="about" role="tabpanel" hidden>
+          <div class="about-hero">
+            <img class="about-hero-icon" src="assets/icon.png" alt="">
+            <div class="about-brand-text">
+              <span class="about-eyebrow">Sobre AudioH</span>
+              <h3 class="about-brand">Audio<span>H</span></h3>
+              <p class="about-lead">Convierte tu teléfono Android en el altavoz de tu PC: audio Opus cifrado por la red local, con volumen del teléfono y refuerzo controlados desde el escritorio.</p>
+              <div class="about-meta">
+                <span class="about-pill">v1.6.0</span>
+                <span>Creado por Hovilden</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="about-creator">
+            <img class="about-creator-avatar" src="assets/creator-avatar.jpg" alt="Hovilden" width="36" height="36">
+            <div class="about-creator-text">
+              <span class="about-creator-label">CREADOR</span>
+              <strong class="about-creator-name">Hovilden</strong>
+              <p>AudioH es un proyecto personal creado y mantenido por Hovilden. La app nació para escuchar el audio del PC en el teléfono sin cables ni cuentas en la nube: el audio viaja cifrado por la red local y el volumen del teléfono se controla desde la pantalla principal.</p>
+              <button type="button" class="about-social-link" data-external-url="https://linktr.ee/hovil">linktr.ee/hovil ↗</button>
+            </div>
+          </div>
+
+          <div class="about-panel" data-about-panel>
+            <button type="button" class="about-panel-toggle" data-about-toggle aria-expanded="false" aria-controls="about-terms-body">
+              <span class="about-panel-heading">
+                <span class="about-panel-title">Términos y condiciones</span>
+                <span class="about-panel-meta">Última actualización: 17 de diciembre de 2026</span>
+              </span>
+              <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </button>
+            <div class="about-panel-body" id="about-terms-body">
+              <div class="about-panel-body-inner">
+                <div class="about-panel-content">
+                  <div class="about-terms-body">
+                    <div class="about-term">
+                      <button type="button" class="about-term-trigger" data-term-toggle aria-expanded="false" aria-controls="term-1-body">
+                        <span class="about-term-title"><b>1.</b> Uso de AudioH</span>
+                        <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <div class="about-term-body" id="term-1-body">
+                        <div class="about-term-body-inner"><p>AudioH se ofrece como aplicación personal y gratuita para transmitir el audio de tu PC a tu propio teléfono. Puedes descargar y usar los instaladores oficiales sin modificar en tus propios equipos. El código se publica únicamente para consulta y transparencia bajo la Licencia Propietaria de AudioH: todos los derechos están reservados y no se permite copiar, modificar, redistribuir, crear versiones derivadas ni presentar AudioH como obra propia sin autorización previa por escrito de Hovilden.</p></div>
+                      </div>
+                    </div>
+                    <div class="about-term">
+                      <button type="button" class="about-term-trigger" data-term-toggle aria-expanded="false" aria-controls="term-2-body">
+                        <span class="about-term-title"><b>2.</b> Datos y privacidad</span>
+                        <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <div class="about-term-body" id="term-2-body">
+                        <div class="about-term-body-inner"><p>AudioH no tiene cuentas, nube ni servidores remotos propios. La configuración se guarda en este PC y en el teléfono; el audio y el control viajan directamente entre ambos por tu red local, cifrados con AES-256-GCM. La aplicación no recopila ni envía telemetría.</p></div>
+                      </div>
+                    </div>
+                    <div class="about-term">
+                      <button type="button" class="about-term-trigger" data-term-toggle aria-expanded="false" aria-controls="term-3-body">
+                        <span class="about-term-title"><b>3.</b> Emparejamiento y red local</span>
+                        <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <div class="about-term-body" id="term-3-body">
+                        <div class="about-term-body-inner"><p>El teléfono se conecta por descubrimiento automático en la red Wi-Fi. La primera conexión es de confianza por proximidad (TOFU) y a partir de ahí se recuerda la identidad del PC. Cualquier dispositivo de tu red podría intentar conectar si no activas la opción «Solo una IP» en Ajustes.</p></div>
+                      </div>
+                    </div>
+                    <div class="about-term">
+                      <button type="button" class="about-term-trigger" data-term-toggle aria-expanded="false" aria-controls="term-4-body">
+                        <span class="about-term-title"><b>4.</b> Contenido y responsabilidad</span>
+                        <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <div class="about-term-body" id="term-4-body">
+                        <div class="about-term-body-inner"><p>Tú decides qué audio transmites. Eres responsable de respetar los derechos de autor y las condiciones de los servicios cuyo sonido reproduzcas. AudioH no graba, almacena ni distribuye el audio que emite.</p></div>
+                      </div>
+                    </div>
+                    <div class="about-term">
+                      <button type="button" class="about-term-trigger" data-term-toggle aria-expanded="false" aria-controls="term-5-body">
+                        <span class="about-term-title"><b>5.</b> Disponibilidad y garantías</span>
+                        <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <div class="about-term-body" id="term-5-body">
+                        <div class="about-term-body-inner"><p>AudioH se entrega «tal cual», sin garantía de disponibilidad ni de ausencia de errores. La latencia y la calidad dependen de tu red Wi-Fi y de los dispositivos. El proyecto puede cambiar, pausarse o actualizarse sin previo aviso.</p></div>
+                      </div>
+                    </div>
+                    <div class="about-term">
+                      <button type="button" class="about-term-trigger" data-term-toggle aria-expanded="false" aria-controls="term-6-body">
+                        <span class="about-term-title"><b>6.</b> Proyecto independiente</span>
+                        <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <div class="about-term-body" id="term-6-body">
+                        <div class="about-term-body-inner"><p>AudioH es un proyecto independiente creado por Hovilden. No está afiliado, patrocinado ni respaldado por Microsoft, Google, Xiph.Org ni por los autores de las bibliotecas utilizadas.</p></div>
+                      </div>
+                    </div>
+                    <div class="about-term">
+                      <button type="button" class="about-term-trigger" data-term-toggle aria-expanded="false" aria-controls="term-7-body">
+                        <span class="about-term-title"><b>7.</b> Cambios en estos términos</span>
+                        <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <div class="about-term-body" id="term-7-body">
+                        <div class="about-term-body-inner"><p>Estos términos pueden actualizarse cuando cambie la aplicación. La fecha de la última revisión aparece al inicio de este panel; el uso continuado de AudioH implica aceptar la versión vigente.</p></div>
+                      </div>
+                    </div>
+                    <div class="about-term">
+                      <button type="button" class="about-term-trigger" data-term-toggle aria-expanded="false" aria-controls="term-8-body">
+                        <span class="about-term-title"><b>8.</b> Contacto</span>
+                        <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <div class="about-term-body" id="term-8-body">
+                        <div class="about-term-body-inner"><p>Para dudas, comentarios o incidencias, el canal oficial del creador es linktr.ee/hovil.</p></div>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="about-accept">Al instalar y usar AudioH aceptas estos términos y condiciones.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="about-panel" data-about-panel>
+            <button type="button" class="about-panel-toggle" data-about-toggle aria-expanded="false" aria-controls="about-disclaimer-body">
+              <span class="about-panel-heading">
+                <span class="about-panel-title">Descargo de responsabilidad</span>
+                <span class="about-panel-meta">Elementos externos y no originales · Revisado: 17 de diciembre de 2026</span>
+              </span>
+              <svg class="about-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </button>
+            <div class="about-panel-body" id="about-disclaimer-body">
+              <div class="about-panel-body-inner">
+                <div class="about-panel-content">
+                  <p class="about-disclaimer-intro">AudioH usa fuentes, bibliotecas y componentes de terceros que no fueron creados por Hovilden. Aquí se acredita su origen, su inspiración y se aclara que pertenecen a sus respectivos autores o titulares.</p>
+                  <div class="about-disclaimer-item">
+                    <h4><b>1.</b> Inspiración y base original</h4>
+                    <p>AudioH se basa e inspira en el programa <strong>PC Audio Stream to Phone</strong> (AS2P), pero con el toque personal y las características propias de Hovilden: interfaz renovada, aplicación de escritorio en Rust + Tauri 2, cifrado AES-256-GCM, control del volumen del teléfono, refuerzo de audio y otras mejoras.</p>
+                    <button type="button" class="about-social-link" data-external-url="https://github.com/anton1615/PC-Audio-Stream-to-Phone">https://github.com/anton1615/PC-Audio-Stream-to-Phone ↗</button>
+                  </div>
+                  <div class="about-disclaimer-item">
+                    <h4><b>2.</b> Iconos</h4>
+                    <p>El icono de la aplicación es el arte de la «A» oscura con barra blanca aportado para AudioH. El icono animado del cargador está adaptado de la animación «Tricky Turtle» de Uiverse.io, creada por Smit-Prajapati (Smit Prajapati) bajo licencia MIT; el texto completo de la licencia se incluye con la aplicación (Uiverse-Loader-MIT.txt).</p>
+                  </div>
+                  <div class="about-disclaimer-item">
+                    <h4><b>3.</b> Fuentes y recursos gráficos</h4>
+                    <p>La interfaz usa la tipografía Manrope (Mikhail Sharanda), distribuida bajo SIL Open Font License 1.1; el texto de la licencia se incluye con la aplicación (Manrope-OFL.txt).</p>
+                  </div>
+                  <div class="about-disclaimer-item">
+                    <h4><b>4.</b> Bibliotecas y componentes de terceros</h4>
+                    <p>Rust y Tokio (MIT/Apache-2.0), Tauri 2 (MIT/Apache-2.0), WebView2 de Microsoft, Opus de Xiph.Org (BSD de 3 cláusulas), Oboe de Google (Apache-2.0), Kotlin, AndroidX y Jetpack Compose (Apache-2.0).</p>
+                  </div>
+                  <div class="about-disclaimer-item">
+                    <h4><b>5.</b> Servicios, marcas y contenidos externos</h4>
+                    <p>Windows, Microsoft Edge WebView2, Android, Google, Rust, Tauri, Opus, Xiph.Org y Oboe son marcas o proyectos de sus respectivos titulares. AudioH no está afiliado ni patrocinado por ellos. La aplicación no se conecta a ningún servicio externo.</p>
+                  </div>
+                  <div class="about-disclaimer-item">
+                    <h4><b>6.</b> Contenido reproducido por el usuario</h4>
+                    <p>El audio que se transmite es el que reproduce el propio usuario en su PC. AudioH no incluye música, sonidos ni contenido de terceros.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-foot">
+        AudioH 1.6.0 <span>·</span> Rust + Tauri
+        <small>Red local · UDP 12345 · AES-256-GCM</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="color-modal" role="dialog" aria-modal="true" aria-labelledby="color-title" aria-hidden="true">
+    <div class="modal color-modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-eyebrow">AudioH</div>
+          <h2 id="color-title">Color de acento</h2>
+        </div>
+        <button class="modal-close" data-close="color-modal" aria-label="Cerrar selector de color">×</button>
+      </div>
+
+      <div class="sv-area" id="sv-area">
+        <div class="sv-cursor" id="sv-cursor"></div>
+      </div>
+      <div class="hue-area" id="hue-area">
+        <div class="hue-cursor" id="hue-cursor"></div>
+      </div>
+
+      <div class="color-foot">
+        <div class="color-preview-wrap">
+          <span class="color-preview" id="color-preview"></span>
+          <span class="color-hex" id="color-hex">#FF3048</span>
+        </div>
+        <div class="color-actions">
+          <button class="ghost-btn" id="color-cancel">Cancelar</button>
+          <button class="solid-btn" id="color-apply">Aplicar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+AudioH 1.6.0
+============
+
+Contenido
+---------
+AudioH-setup.exe             Instalador para Windows 10/11 (x64)
+AudioH-windows-x64.zip       Versión portable (opcional)
+AudioH-android-debug.apk     Receptor para Android 9+
+AudioH-icon.png              Icono de la aplicación
+UIVERSE-LOADER-MIT           Aviso de licencia MIT del loader de espera
+LICENSE                          Licencia propietaria de AudioH
+THIRD_PARTY_NOTICES.md           Licencias de componentes de terceros
+SECURITY.md                      Modelo de confianza y límites
+SHA256SUMS.txt                   Hashes de todos los archivos
+
+Windows (instalador)
+--------------------
+1. Ejecuta AudioH-setup.exe.
+2. Si SmartScreen pregunta, elige "Más información" y "Ejecutar de todas
+   formas"; el binario no tiene firma comercial.
+3. Instala para el usuario actual. Crea el acceso directo y el desinstalador.
+4. Abre AudioH y pulsa INICIAR TRANSMISIÓN. También puedes activar
+   "Iniciar transmisión al abrir" en Ajustes.
+5. En el teléfono, instala el APK, conecta ambos a la misma red Wi-Fi
+   y pulsa CONECTAR. No hay que escribir ninguna IP.
+6. Desde la pantalla principal del PC puedes subir el volumen multimedia
+   del teléfono y añadir refuerzo (0 a +12 dB) si el audio suena bajo.
+7. Usa el PC y el APK de esta misma entrega: ambos hablan el protocolo
+   cifrado v10. Un APK anterior no podrá descifrar el audio.
+
+Windows usa WebView2. El instalador incluye el bootstrapper por si el
+sistema no lo tiene; en Windows 10/11 suele venir preinstalado.
+
+La ventana se oculta en la bandeja al minimizar o cerrar. Restáurala desde
+el icono de AudioH o abriendo de nuevo la aplicación. Usa "Salir" en
+el menú de la bandeja para cerrar del todo.
+
+Windows portable
+----------------
+Descomprime AudioH-windows-x64.zip y ejecuta AudioH.exe. No crea
+accesos directos ni desinstalador.
+
+Linux
+-----
+El mismo código Tauri compila en Linux; la AppImage debe generarse en una
+máquina Linux (WebKitGTK no se puede cruzar desde Windows):
+
+  sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev \
+    librsvg2-dev patchelf libgtk-3-dev libayatana-appindicator3-dev
+  cd desktop-tauri
+  cargo tauri build --bundles appimage
+
+Requiere PulseAudio o PipeWire (parec) y una sesión X11 o Wayland.
+
+Android
+-------
+Instala AudioH-android-debug.apk (permite orígenes desconocidos).
+El APK está firmado con la clave de depuración local. Para publicar
+actualizaciones crea tu propia clave de release (ver README.md).
+Abre la app, pulsa CONECTAR y elige la calidad de audio. El engranaje
+superior abre General (con «Sobre AudioH»: créditos, términos y descargo)
+y Personalización: tema, perfil de color en acordeón con su paleta real,
+acento, tamaño de letra, brillo de la interfaz, bordes y animaciones.
+En Ajustes → General, «Batería sin límites» abre el diálogo del sistema
+para eximir AudioH de la optimización de batería. El volumen multimedia
+del teléfono se controla desde la pantalla principal del PC.
+
+Créditos
+--------
+AudioH se basa e inspira en PC Audio Stream to Phone (AS2P):
+https://github.com/anton1615/PC-Audio-Stream-to-Phone
+con toque personal y características propias de Hovilden.
+El loader de espera está adaptado de Smit-Prajapati (Uiverse.io) bajo
+licencia MIT; aviso completo en UIVERSE-LOADER-MIT.
+
+Aviso de seguridad
+------------------
+El audio y el control viajan cifrados con AES-256-GCM. El PC firma su oferta
+con una identidad persistente y Android la fija la primera vez (TOFU). Si el
+PC cambia de identidad, Android pide "Olvidar PC" en Ajustes antes de volver
+a confiar. También puedes activar "Solo una IP" en el PC para aceptar únicamente
+la dirección del teléfono. El servidor solo acepta peers de red privada y
+limita los paquetes de control, pero el descubrimiento sigue siendo UDP local.
+Úsalo solo en redes de confianza (casa, hotspot, USB tethering). No lo expongas
+a Internet. Ver SECURITY.md.
+
+Licencia
+--------
+AudioH es propiedad de Hovilden. Todos los derechos reservados. No está
+permitido copiar, modificar ni redistribuir el código o los binarios sin
+autorización previa por escrito de Hovilden (ver LICENSE). Los componentes
+de terceros conservan sus propias licencias (ver THIRD_PARTY_NOTICES.md).
+
+Verificar
+---------
+Windows:  Get-FileHash .\AudioH-setup.exe -Algorithm SHA256
+Linux:    sha256sum -c SHA256SUMS.txt
