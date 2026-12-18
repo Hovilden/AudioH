@@ -36,15 +36,15 @@ La interfaz parte del icono de la app: fondo profundo, acento neón y una forma 
 - `1.3.3` — eliminación total del borde nativo de Windows y del contorno CSS; las esquinas quedan definidas solo por la silueta redondeada.
 - `1.4.0` — volumen del teléfono controlado desde la pantalla principal del PC y refuerzo de hasta +12 dB con limitador suave.
 - `1.5.0` — icono nuevo de la «A» roja con barra blanca y fondo transparente, sección **Sobre AudioH** con créditos, términos y descargo en escritorio y Android, corrección del borde residual de la ventana y revisión de estabilidad de audio, red, ajustes y app Android.
-- `1.6.0` — personalización más limpia: se elimina la imagen de fondo y los controles de vidrio (brillo de imagen, transparencia y desenfoque); los perfiles de color muestran su paleta real en los indicadores; aviso MIT completo del loader de espera; inicio con Windows revisado y corregido.
+- `1.6.0` — personalización más limpia: se elimina la imagen de fondo y los controles de vidrio (brillo de imagen, transparencia y desenfoque); los perfiles de color muestran su paleta real en los indicadores; aviso MIT completo del loader de espera; inicio con Windows revisado y corregido. Primera compilación pública para Linux en AppImage y como instalador por usuario.
 
 ## Descargas
 
 Los instaladores oficiales se publican en [GitHub Releases](https://github.com/Hovilden/AudioH/releases):
 
 - **Windows 10/11 (x64)**: `AudioH-setup.exe` (instalador NSIS por usuario) y `AudioH-windows-x64.zip` (portable opcional).
+- **Linux (x64)**: `AudioH-x86_64.AppImage` (AppImage autocontenida) y `AudioH-linux-x64.tar.gz` (instalador por usuario sin root con `install.sh`).
 - **Android 9+**: `AudioH-android-debug.apk` (firmado con la clave de depuración local).
-- **Linux**: pendiente de publicar en una próxima entrega.
 
 Los hashes SHA-256 de cada entrega están en `SHA256SUMS.txt` dentro de la release.
 
@@ -107,7 +107,7 @@ Los hashes SHA-256 de cada entrega están en `SHA256SUMS.txt` dentro de la relea
 | Plataforma | Requisitos |
 |---|---|
 | Windows 10/11 | x64. Instalador NSIS o ZIP portable. WebView2 (el instalador incluye el bootstrapper). Permite UDP 12345 en el firewall (red privada). |
-| Linux | X11 o Wayland. Tauri 2 con WebKitGTK 4.1. PulseAudio o PipeWire con `parec` (`pulseaudio-utils` / `pipewire-pulse`). La AppImage se compila en Linux. |
+| Linux (x64) | X11 o Wayland. AppImage con FUSE 2 (o `--appimage-extract-and-run`) o instalador `.tar.gz`. PulseAudio o PipeWire con `parec` (`libpulse` / `pulseaudio-utils` / `pipewire-pulse`). Para compilar: Tauri 2 con WebKitGTK 4.1. |
 | Android | Android 9.0 o superior (API 28). |
 
 El PC y el teléfono deben estar en la **misma red**: Wi-Fi, punto de acceso del teléfono o USB tethering.
@@ -123,7 +123,7 @@ El primer emparejamiento es TOFU: si alguien intercepta esa primera conexión po
 
 ## Cómo usarlo
 
-1. **Instala AudioH** con `AudioH-setup.exe` (o usa el ZIP portable). El primer arranque ya usa el tema oscuro.
+1. **Instala AudioH**: en Windows con `AudioH-setup.exe` (o el ZIP portable); en Linux ejecuta `AudioH-x86_64.AppImage` o instala con `install.sh` desde `AudioH-linux-x64.tar.gz`. El primer arranque ya usa el tema oscuro.
 2. **Abre AudioH en el PC** y pulsa **INICIAR TRANSMISIÓN**. Si activas *Iniciar transmisión al abrir* en Ajustes, este paso se hace solo. El servidor escucha en UDP 12345 y muestra la IP local.
 3. **Abre AudioH en Android** y pulsa **CONECTAR**. El teléfono busca el PC en todas las interfaces de red; no hay campo de IP.
 4. **Elige la calidad** en el teléfono: Baja latencia, Equilibrado, Alta calidad, Máxima o Personalizado.
@@ -171,14 +171,20 @@ El instalador NSIS queda en `desktop-tauri/src-tauri/target/release/bundle/nsis/
 En Linux instala las dependencias nativas **en una máquina Linux** (WebKitGTK no se puede cruzar desde Windows):
 
 ```bash
+# Debian / Ubuntu
 sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev \
   libappindicator3-dev librsvg2-dev patchelf libgtk-3-dev \
   libayatana-appindicator3-dev pulseaudio-utils
-cd desktop-tauri
-cargo tauri build --bundles appimage
+
+# Arch / CachyOS
+sudo pacman -S --needed base-devel webkit2gtk-4.1 libappindicator \
+  librsvg patchelf gtk3 libpulse
+
+# Compila la AppImage y el instalador tar.gz en dist/
+./scripts/build-linux.sh
 ```
 
-La AppImage aparece en `desktop-tauri/src-tauri/target/release/bundle/appimage/`. También puedes usar `--bundles deb`.
+La AppImage aparece en `desktop-tauri/src-tauri/target/release/bundle/appimage/` y los paquetes finales en `dist/AudioH-x86_64.AppImage` y `dist/AudioH-linux-x64.tar.gz`. También puedes ejecutar `cargo tauri build --bundles appimage` (o `--bundles deb`) dentro de `desktop-tauri`.
 
 No se puede generar una AppImage Tauri desde Windows: WebKitGTK es nativo de Linux. Usa una máquina Linux o tu propio flujo de integración continua.
 

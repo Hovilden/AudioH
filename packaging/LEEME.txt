@@ -4,7 +4,9 @@ AudioH 1.6.0
 Contenido
 ---------
 AudioH-setup.exe             Instalador para Windows 10/11 (x64)
-AudioH-windows-x64.zip       Versión portable (opcional)
+AudioH-windows-x64.zip       Versión portable para Windows (opcional)
+AudioH-x86_64.AppImage       AudioH para Linux (AppImage x86-64)
+AudioH-linux-x64.tar.gz      Instalador para Linux por usuario (sin root)
 AudioH-android-debug.apk     Receptor para Android 9+
 AudioH-icon.png              Icono de la aplicación
 UIVERSE-LOADER-MIT           Aviso de licencia MIT del loader de espera
@@ -40,17 +42,35 @@ Windows portable
 Descomprime AudioH-windows-x64.zip y ejecuta AudioH.exe. No crea
 accesos directos ni desinstalador.
 
-Linux
------
-El mismo código Tauri compila en Linux; la AppImage debe generarse en una
-máquina Linux (WebKitGTK no se puede cruzar desde Windows):
+Linux (AppImage)
+----------------
+La AppImage es autocontenida (incluye WebKitGTK y GTK) y no necesita
+instalación:
 
-  sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev \
-    librsvg2-dev patchelf libgtk-3-dev libayatana-appindicator3-dev
-  cd desktop-tauri
-  cargo tauri build --bundles appimage
+  chmod +x AudioH-x86_64.AppImage
+  ./AudioH-x86_64.AppImage
 
-Requiere PulseAudio o PipeWire (parec) y una sesión X11 o Wayland.
+También puedes abrirla con doble clic o integrarla en el menú con
+AppImageLauncher. Necesita FUSE 2; si no está disponible, ejecútala con:
+
+  ./AudioH-x86_64.AppImage --appimage-extract-and-run
+
+Linux (instalador)
+------------------
+AudioH-linux-x64.tar.gz instala AudioH para el usuario actual sin root:
+
+  tar -xzf AudioH-linux-x64.tar.gz
+  cd AudioH-linux-x64
+  ./install.sh
+
+Copia el binario en ~/.local/bin/audioh, el icono y el acceso directo en
+el menú de aplicaciones. Usa las bibliotecas del sistema (WebKitGTK 4.1,
+GTK 3, libayatana-appindicator3 o libappindicator3, y librsvg2).
+
+En ambas versiones hace falta PulseAudio o PipeWire con «parec» y una
+sesión X11 o Wayland. La ventana se oculta en la bandeja del sistema al
+minimizarla o cerrarla; usa «Salir» en el menú de la bandeja para cerrar
+del todo.
 
 Android
 -------

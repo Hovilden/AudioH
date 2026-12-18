@@ -11,7 +11,7 @@ ICON_DIR="${HOME}/.local/share/icons/hicolor/256x256/apps"
 mkdir -p "$BIN_DIR" "$APP_DIR" "$ICON_DIR"
 install -m 755 "$HERE/audioh" "$BIN_DIR/audioh"
 install -m 644 "$HERE/audioh.png" "$ICON_DIR/audioh.png"
-sed "s|^Exec=.*|Exec=${BIN_DIR}/audioh|" "$HERE/audioh.desktop" > "$APP_DIR/audioh.desktop"
+sed "s|^Exec=.*|Exec=\"${BIN_DIR}/audioh\"|" "$HERE/audioh.desktop" > "$APP_DIR/audioh.desktop"
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
