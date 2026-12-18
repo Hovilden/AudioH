@@ -3,8 +3,10 @@
 #include <functional>
 #include <android/log.h>
 #include <oboe/Oboe.h>
+#include <algorithm>
 #include <vector>
 #include <map>
+#include <set>
 #include <mutex>
 #include <opus.h>
 #include <atomic>
@@ -87,8 +89,13 @@ public:
         mMaxBufferedFrames = 0;
         mLatePackets = 0;
         mTotalPackets = 0;
+        mPendingResends.clear();
+        mRequestedResends.clear();
+        mHasReceived = false;
+        mHighestReceived = 0;
         mAdaptive.reset();
-        if (mOpusDecoder) opus_decoder_ctl(mOpusDecoder, OPUS_RESET_STATE);
+        // Only the decode thread may touch the Opus decoder; ask it to reset.
+        mDecoderResetRequested.store(true);
         mDecodeCV.notify_all(); // Wake up worker to acknowledge reset
         LOGI(">>> ENGINE RESET (Atomic & Synced) <<<");
     }
@@ -145,7 +152,7 @@ public:
         int32_t totalSamplesNeeded = numFrames * CHANNELS;
         memset(output, 0, totalSamplesNeeded * sizeof(float));
 
-        std::lock_guard<std::mutex> lock(mBufferMutex);
+        std::unique_lock<std::mutex> lock(mBufferMutex);
 
         size_t availableFrames = mPcmBuffer.size() / SAMPLES_PER_FRAME
                                + mJitterBuffer.size();
@@ -179,10 +186,18 @@ public:
             mAdaptive.onUnderrun();
         }
 
+        // The decode thread only wakes on incoming packets or its 50 ms timeout.
+        // If the PCM inventory just fell below its target, wake it now so it
+        // refills from the encoded jitter buffer instead of letting the audio
+        // device run dry while frames are still queued.
+        bool lowPcm = (mPcmBuffer.size() / SAMPLES_PER_FRAME) < (size_t)mAdaptive.pcmTargetFrames();
+
         // Let the controller observe occupancy on the audio clock rather than
         // relying on the decode thread, which sleeps when it has nothing to do.
         mAdaptive.onTick(availableFrames);
 
+        lock.unlock();
+        if (lowPcm) mDecodeCV.notify_one();
         return oboe::DataCallbackResult::Continue;
     }
 
@@ -195,20 +210,47 @@ public:
             uint64_t currentSeq = 0;
             std::vector<uint8_t> opusData;
             bool isPlc = false;
-            uint64_t gapStart = 0;
-            uint64_t gapEnd = 0;
-            bool requestResend = false;
 
             {
                 std::unique_lock<std::mutex> lock(mBufferMutex);
 
-                // Wait for packets
+                // Wait for packets, a pending resend request, or a low PCM level.
                 mDecodeCV.wait_for(lock, std::chrono::milliseconds(50), [this] {
+                    if (!mIsRunning) return true;
+                    if (!mPendingResends.empty()) return true;
                     bool lowPcm = (mPcmBuffer.size() / SAMPLES_PER_FRAME) < (size_t)mAdaptive.pcmTargetFrames();
-                    return !mIsRunning || (!mJitterBuffer.empty() && (mIsBuffering || lowPcm));
+                    return !mJitterBuffer.empty() && (mIsBuffering || lowPcm);
                 });
 
                 if (!mIsRunning) break;
+
+                // Request missing ticks as soon as a later packet reveals the
+                // hole, while they are still ahead of the playback deadline.
+                // Retransmissions then arrive before decode reaches that tick
+                // and are decoded in order instead of forcing a PLC concealment.
+                if (!mPendingResends.empty()) {
+                    std::vector<uint64_t> ticks;
+                    auto resend = mResendCallback;
+                    for (auto it = mPendingResends.begin();
+                         it != mPendingResends.end() && ticks.size() < 8;) {
+                        uint64_t t = *it;
+                        if (t < mExpectedSeq) {
+                            it = mPendingResends.erase(it);
+                            continue;
+                        }
+                        ticks.push_back(t);
+                        mRequestedResends.insert(t);
+                        it = mPendingResends.erase(it);
+                    }
+                    if (!ticks.empty()) {
+                        lock.unlock();
+                        if (resend) {
+                            for (uint64_t t : ticks) resend(t);
+                        }
+                        continue;
+                    }
+                }
+
                 if (mJitterBuffer.empty()) continue;
 
                 // Demand-based decoding: only decode when buffering is in
@@ -238,14 +280,12 @@ public:
                 }
 
                 if (currentSeq > mExpectedSeq) {
-                    // A packet never arrived. Record the gap so the caller can ask
-                    // the sender to resend before we conceal audio that still
-                    // exists upstream.
+                    // A packet is still missing after the proactive resend
+                    // window: conceal one frame so playback keeps its 20 ms
+                    // clock. Retransmissions that arrive after this point are
+                    // below mExpectedSeq and are discarded as late.
                     isPlc = true;
-                    gapStart = mExpectedSeq;
-                    gapEnd = currentSeq - 1;
                     mExpectedSeq++;
-                    requestResend = true;
                 } else if (currentSeq < mExpectedSeq) {
                     mJitterBuffer.erase(it);
                     continue;
@@ -257,23 +297,8 @@ public:
                 }
             } // MUTEX UNLOCKED HERE
 
-            // Ask for the missing packets. Bounded so a large gap cannot flood
-            // the sender with requests.
-            //
-            // The callback is copied under the lock rather than invoked under it:
-            // it crosses into Kotlin and sends a UDP packet, and holding
-            // mBufferMutex across that would stall the audio callback.
-            if (requestResend) {
-                std::function<void(uint64_t)> resend;
-                {
-                    std::lock_guard<std::mutex> lock(mBufferMutex);
-                    resend = mResendCallback;
-                }
-                if (resend) {
-                    for (uint64_t tick = gapStart; tick <= gapEnd && tick - gapStart < 8; tick++) {
-                        resend(tick);
-                    }
-                }
+            if (mDecoderResetRequested.exchange(false) && mOpusDecoder) {
+                opus_decoder_ctl(mOpusDecoder, OPUS_RESET_STATE);
             }
 
             float decodeOut[MAX_FRAME_SIZE * CHANNELS];
@@ -367,28 +392,63 @@ public:
     }
 
     void pushPacket(uint64_t tick, const uint8_t* data, int len) {
-        std::lock_guard<std::mutex> lock(mBufferMutex);
+        {
+            std::lock_guard<std::mutex> lock(mBufferMutex);
 
-        // Cooldown: Ignore packets arriving within 100ms of a reset
-        // to prevent sequence misalignment from stale packets.
-        auto now = std::chrono::steady_clock::now();
-        if (std::chrono::duration_cast<std::chrono::milliseconds>(now - mLastResetTime).count() < 100) {
-            return;
+            // Cooldown: Ignore packets arriving within 100ms of a reset
+            // to prevent sequence misalignment from stale packets.
+            auto now = std::chrono::steady_clock::now();
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(now - mLastResetTime).count() < 100) {
+                return;
+            }
+
+            mTotalPackets++;
+            // A tick below the expected sequence is late by definition: the decoder
+            // has already moved past it.
+            if (!mFirstPacket && tick < mExpectedSeq) {
+                mLatePackets++;
+            }
+
+            mJitterBuffer[tick] = std::vector<uint8_t>(data, data + len);
+            if (mJitterBuffer.size() > 50) mJitterBuffer.erase(mJitterBuffer.begin());
+
+            // This tick arrived (fresh or retransmitted): no longer outstanding.
+            mPendingResends.erase(tick);
+            mRequestedResends.erase(tick);
+            if (!mHasReceived) {
+                mHasReceived = true;
+                mHighestReceived = tick;
+            } else if (tick > mHighestReceived) {
+                mHighestReceived = tick;
+            }
+
+            if (!mFirstPacket) {
+                // Any tick between the decoder's expected tick and the highest
+                // received tick that is neither buffered nor already requested
+                // is a hole: queue a retransmission request now, while the
+                // jitter buffer still has headroom before playback reaches it.
+                uint64_t windowStart = mHighestReceived > mExpectedSeq + 64
+                    ? mHighestReceived - 64 : mExpectedSeq;
+                for (uint64_t t = windowStart; t < mHighestReceived; ++t) {
+                    if (mJitterBuffer.find(t) == mJitterBuffer.end() &&
+                        mRequestedResends.find(t) == mRequestedResends.end()) {
+                        mPendingResends.insert(t);
+                    }
+                }
+                for (auto it = mRequestedResends.begin();
+                     it != mRequestedResends.end() && *it < mExpectedSeq;) {
+                    it = mRequestedResends.erase(it);
+                }
+                for (auto it = mPendingResends.begin();
+                     it != mPendingResends.end() && *it < mExpectedSeq;) {
+                    it = mPendingResends.erase(it);
+                }
+            }
+
+            size_t frames = mJitterBuffer.size() + mPcmBuffer.size() / SAMPLES_PER_FRAME;
+            int currentMax = mMaxBufferedFrames.load();
+            while (frames > (size_t)currentMax && !mMaxBufferedFrames.compare_exchange_weak(currentMax, (int)frames)) {}
         }
-
-        mTotalPackets++;
-        // A tick below the expected sequence is late by definition: the decoder
-        // has already moved past it.
-        if (!mFirstPacket && tick < mExpectedSeq) {
-            mLatePackets++;
-        }
-
-        mJitterBuffer[tick] = std::vector<uint8_t>(data, data + len);
-        if (mJitterBuffer.size() > 50) mJitterBuffer.erase(mJitterBuffer.begin());
-
-        size_t frames = mJitterBuffer.size() + mPcmBuffer.size() / SAMPLES_PER_FRAME;
-        int currentMax = mMaxBufferedFrames.load();
-        while (frames > (size_t)currentMax && !mMaxBufferedFrames.compare_exchange_weak(currentMax, (int)frames)) {}
 
         mDecodeCV.notify_one();
     }
@@ -445,8 +505,12 @@ private:
         mMaxBufferedFrames = 0;
         mLatePackets = 0;
         mTotalPackets = 0;
+        mPendingResends.clear();
+        mRequestedResends.clear();
+        mHasReceived = false;
+        mHighestReceived = 0;
         mAdaptive.reset();
-        if (mOpusDecoder) opus_decoder_ctl(mOpusDecoder, OPUS_RESET_STATE);
+        mDecoderResetRequested.store(true);
         mLastResetTime = std::chrono::steady_clock::now();
         mDecodeCV.notify_all();
     }
@@ -456,6 +520,10 @@ private:
     std::mutex mRestartMutex;
     std::thread mRestartThread;
     std::map<uint64_t, std::vector<uint8_t>> mJitterBuffer;
+    std::set<uint64_t> mPendingResends;
+    std::set<uint64_t> mRequestedResends;
+    uint64_t mHighestReceived = 0;
+    bool mHasReceived = false;
     std::vector<float> mPcmBuffer;
     std::mutex mBufferMutex;
     std::condition_variable mDecodeCV;
@@ -464,6 +532,7 @@ private:
     std::atomic<bool> mEngineActive{false};
     std::atomic<bool> mRestartPending{false};
     std::atomic<bool> mPlcEnabled{true};
+    std::atomic<bool> mDecoderResetRequested{false};
     OpusDecoder *mOpusDecoder = nullptr;
     AdaptiveBuffer mAdaptive;
     bool mIsBuffering = true;

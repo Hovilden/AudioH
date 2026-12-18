@@ -103,6 +103,7 @@ fun AudioHApp(
     val serverIp by AudioService.serverAddressFlow.collectAsState()
     val linkStats by AudioService.linkStatsFlow.collectAsState()
     val securityNotice by AudioService.securityNoticeFlow.collectAsState()
+    val pendingTrust by AudioService.pendingTrustFlow.collectAsState()
 
     var showSettings by remember { mutableStateOf(false) }
     var showAdvanced by remember { mutableStateOf(false) }
@@ -237,7 +238,13 @@ fun AudioHApp(
                     TrustStore.forget(context)
                     AudioService.clearSecurityNotice()
                     trustVersion++
-                    Toast.makeText(context, "Vínculo seguro olvidado", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Historial de dispositivos olvidado", Toast.LENGTH_SHORT).show()
+                },
+                onForgetDevice = { identityKey ->
+                    TrustStore.forgetDevice(context, identityKey)
+                    AudioService.clearSecurityNotice()
+                    trustVersion++
+                    Toast.makeText(context, "Dispositivo olvidado del historial", Toast.LENGTH_SHORT).show()
                 },
                 trustVersion = trustVersion
             )
@@ -267,6 +274,17 @@ fun AudioHApp(
     }
     if (showAbout) {
         AboutAudioHDialog(onDismiss = { showAbout = false })
+    }
+    pendingTrust?.let { request ->
+        TrustRequestDialog(
+            request = request,
+            onAccept = {
+                AudioService.respondToPendingTrust(context, true)
+            },
+            onReject = {
+                AudioService.respondToPendingTrust(context, false)
+            }
+        )
     }
 }
 

@@ -68,9 +68,17 @@ el menú de aplicaciones. Usa las bibliotecas del sistema (WebKitGTK 4.1,
 GTK 3, libayatana-appindicator3 o libappindicator3, y librsvg2).
 
 En ambas versiones hace falta PulseAudio o PipeWire con «parec» y una
-sesión X11 o Wayland. La ventana se oculta en la bandeja del sistema al
-minimizarla o cerrarla; usa «Salir» en el menú de la bandeja para cerrar
-del todo.
+sesión X11 o Wayland. Si el teléfono no encuentra el PC, permite UDP 12345
+en el cortafuegos. Con UFW:
+
+  sudo ufw allow 12345/udp comment 'AudioH'
+
+Con firewalld:
+
+  sudo firewall-cmd --permanent --add-port=12345/udp && sudo firewall-cmd --reload
+
+La ventana se oculta en la bandeja del sistema al minimizarla o cerrarla;
+usa «Salir» en el menú de la bandeja para cerrar del todo.
 
 Android
 -------
@@ -96,13 +104,15 @@ licencia MIT; aviso completo en UIVERSE-LOADER-MIT.
 Aviso de seguridad
 ------------------
 El audio y el control viajan cifrados con AES-256-GCM. El PC firma su oferta
-con una identidad persistente y Android la fija la primera vez (TOFU). Si el
-PC cambia de identidad, Android pide "Olvidar PC" en Ajustes antes de volver
-a confiar. También puedes activar "Solo una IP" en el PC para aceptar únicamente
-la dirección del teléfono. El servidor solo acepta peers de red privada y
-limita los paquetes de control, pero el descubrimiento sigue siendo UDP local.
-Úsalo solo en redes de confianza (casa, hotspot, USB tethering). No lo expongas
-a Internet. Ver SECURITY.md.
+con una identidad persistente y Android guarda un historial de dispositivos
+compatibles con su huella. Si aparece un ordenador que no está en el
+historial, Android avisa de que «Este no es tu dispositivo habitual» y pide
+confirmación antes de confiar; en Ajustes → Seguridad puedes revisar u
+olvidar dispositivos concretos. También puedes activar "Solo una IP" en el PC
+para aceptar únicamente la dirección del teléfono. El servidor solo acepta
+peers de red privada y limita los paquetes de control, pero el descubrimiento
+sigue siendo UDP local. Úsalo solo en redes de confianza (casa, hotspot, USB
+tethering). No lo expongas a Internet. Ver SECURITY.md.
 
 Licencia
 --------

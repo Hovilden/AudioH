@@ -23,7 +23,7 @@ AES-256-GCM y la oferta del PC va firmada con una identidad persistente.
 | Audio | AES-256-GCM. Nonce de 96 bits derivado del `media_tick`; AAD = prefijo + tick + timestamp. |
 | Control | AES-256-GCM con nonce aleatorio de 96 bits dentro del sobre `AS2P_CTL2`. |
 | Identidad del PC | Clave ECDSA P-256 persistente en `%APPDATA%\AudioH\identity.key`. Firma la oferta y demuestra posesión de la identidad. |
-| Pin de Android | La primera oferta válida se guarda en `SharedPreferences`. Una identidad distinta detiene la sesión y exige «Olvidar PC» en Ajustes. |
+| Historial de confianza en Android | Las identidades aceptadas se guardan en `SharedPreferences` con huella SHA-256 corta, última IP, última conexión y número de conexiones. Una identidad nueva muestra «Este no es tu dispositivo habitual» y solo continúa con confirmación explícita; la primera conexión sigue siendo TOFU. |
 | Claves de sesión | Solo en memoria; se descartan al desconectar. No se escriben en disco. |
 
 El prefijo, el tick, el timestamp y la secuencia siguen visibles para la
@@ -52,9 +52,10 @@ autenticados y cifrados. Un paquete manipulado falla la etiqueta GCM.
 ## Riesgos residuales
 
 1. **Primer uso (TOFU).** Si alguien intercepta activamente la primera conexión
-   en una red hostil, podría hacerse pasar por el PC y quedar fijado. A partir
-   de ahí el pin detecta el cambio, pero no existe un código de emparejamiento
-   que autentique ese primer contacto.
+   en una red hostil, podría hacerse pasar por el PC y quedar guardado en el
+   historial. A partir de ahí, una identidad distinta dispara el aviso «Este no
+   es tu dispositivo habitual», pero no existe un código de emparejamiento que
+   autentique ese primer contacto.
 2. **Suplantación o inundación de IP en LAN.** La validación por IP y el AEAD
    impiden inyectar comandos válidos o descifrar el audio, pero no evitan que
    un atacante falsifique la IP de origen o inunde UDP 12345. El límite de
@@ -62,9 +63,10 @@ autenticados y cifrados. Un paquete manipulado falla la etiqueta GCM.
 3. **Robo de la identidad del PC.** Quien lea `identity.key` puede firmar
    ofertas en nombre del PC. Las claves de sesión son efímeras, así que el
    audio de sesiones pasadas no se recupera con esa clave.
-4. **Borrado de la identidad.** Si se elimina `%APPDATA%\AudioH\identity.key`,
-   Android rechazará el PC hasta que el usuario pulse «Olvidar PC». Es el
-   comportamiento correcto, pero requiere explicarlo al usuario.
+4. **Borrado o cambio de la identidad.** Si se elimina `%APPDATA%\AudioH\identity.key`
+   (o se cambia de ordenador), Android mostrará el aviso de ordenador nuevo y
+   pedirá confirmación antes de añadir la nueva identidad al historial. El
+   usuario debe aceptar solo si reconoce el cambio.
 5. **Firewall mal configurado.** Si se abre UDP 12345 a Internet, el filtro de
    red local reduce pero no elimina la exposición.
 6. **APK debug.** Está firmado con la clave de depuración; no es una cadena de
@@ -74,18 +76,22 @@ autenticados y cifrados. Un paquete manipulado falla la etiqueta GCM.
 8. **Replay de descubrimiento/CONNECT.** Un tercero puede repetir paquetes de
    handshake para provocar un fallo de conexión. No obtiene claves ni audio.
 9. **WebView2.** Usa el runtime del sistema; mantenlo actualizado.
-10. **Linux sin probar en esta máquina.** El código Tauri es multiplataforma,
-    pero la AppImage debe compilarse y probarse en Linux.
+10. **Dependencias del sistema en Linux.** La AppImage incluye WebKitGTK y GTK,
+    pero requiere FUSE 2 (o `--appimage-extract-and-run`) y PulseAudio o
+    PipeWire con `parec`; el instalador `.tar.gz` usa las bibliotecas del
+    sistema. El cortafuegos debe permitir UDP 12345 en la red local.
 
 ## Recomendaciones de uso
 
 - Usa la app solo en una red de confianza (casa, hotspot propio, USB tethering).
 - Si el teléfono tiene IP fija o reservada, activa **Solo una IP** en Ajustes.
   Si cambia la IP del teléfono, actualízala o desactiva el filtro.
-- Mantén el firewall de Windows en modo privado y permite UDP 12345 solo en esa red.
+- Mantén el firewall de Windows en modo privado y permite UDP 12345 solo en esa
+  red. En Linux permite UDP 12345 en UFW o firewalld solo para la red local.
 - Cierra la transmisión cuando no la uses.
-- No pulses «Olvidar PC» si aparece el aviso de identidad distinta salvo que
-  hayas borrado tú mismo la identidad del PC. Si no, investiga la red.
+- Si aparece «Este no es tu dispositivo habitual», pulsa Cancelar salvo que
+  reconozcas ese PC (por ejemplo, tras cambiar de equipo o reinstalar el
+  sistema). Revisa u olvida dispositivos concretos en Ajustes → Seguridad.
 - Para distribuir el APK, genera una clave release propia y revisa el binario.
 - Conserva `%APPDATA%\AudioH\identity.key` con permisos de tu usuario; no lo
   copies a equipos compartidos.

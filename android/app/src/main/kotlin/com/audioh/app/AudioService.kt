@@ -40,6 +40,13 @@ data class LinkStats(
     val discarded: Int = 0
 )
 
+/** A verified offer from a PC that is not in the compatibility history yet. */
+data class PendingTrustRequest(
+    val fingerprint: String,
+    val address: String,
+    val knownDevices: Int
+)
+
 class AudioService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -51,6 +58,11 @@ class AudioService : Service() {
     @Volatile private var sessionKeys: SecureSession.Keys? = null
     @Volatile private var lastReportedVolumePercent = -1
     @Volatile private var pendingIdentity: ByteArray? = null
+    private val trustLock = Any()
+    @Volatile private var pendingTrustOffer: SecureSession.Offer? = null
+    @Volatile private var pendingTrustAddress: InetAddress? = null
+    private val sessionApprovedIdentities = mutableSetOf<String>()
+    private val rejectedIdentities = mutableSetOf<String>()
     private val latencyManager = LatencyManager()
     private val connectionManager = ConnectionManager()
     private lateinit var audioManager: AudioManager
@@ -96,8 +108,18 @@ class AudioService : Service() {
         private val _securityNoticeFlow = MutableStateFlow<String?>(null)
         val securityNoticeFlow = _securityNoticeFlow.asStateFlow()
 
+        private val _pendingTrustFlow = MutableStateFlow<PendingTrustRequest?>(null)
+        val pendingTrustFlow = _pendingTrustFlow.asStateFlow()
+
         fun clearSecurityNotice() {
             _securityNoticeFlow.value = null
+        }
+
+        fun respondToPendingTrust(context: Context, accept: Boolean) {
+            context.startService(Intent(context, AudioService::class.java).apply {
+                action = ACTION_TRUST_DECISION
+                putExtra(EXTRA_TRUST_ACCEPT, accept)
+            })
         }
 
         private val _linkStatsFlow = MutableStateFlow(LinkStats())
@@ -110,6 +132,8 @@ class AudioService : Service() {
         const val ACTION_UPDATE_ADVANCED = "ACTION_UPDATE_ADVANCED"
         const val ACTION_UI_VISIBLE = "ACTION_UI_VISIBLE"
         const val ACTION_UI_HIDDEN = "ACTION_UI_HIDDEN"
+        const val ACTION_TRUST_DECISION = "ACTION_TRUST_DECISION"
+        const val EXTRA_TRUST_ACCEPT = "EXTRA_TRUST_ACCEPT"
         const val EXTRA_MODE = "EXTRA_MODE"
         const val EXTRA_PLC = "EXTRA_PLC"
         const val EXTRA_BITRATE = "EXTRA_BITRATE"
@@ -355,6 +379,9 @@ class AudioService : Service() {
             }
             ACTION_UI_VISIBLE -> isUiVisible = true
             ACTION_UI_HIDDEN -> isUiVisible = false
+            ACTION_TRUST_DECISION -> {
+                handleTrustDecision(intent.getBooleanExtra(EXTRA_TRUST_ACCEPT, false))
+            }
         }
         return START_NOT_STICKY
     }
@@ -362,6 +389,13 @@ class AudioService : Service() {
     private fun startAudioService() {
         createNotificationChannel()
         _securityNoticeFlow.value = null
+        synchronized(trustLock) {
+            pendingTrustOffer = null
+            pendingTrustAddress = null
+            sessionApprovedIdentities.clear()
+            rejectedIdentities.clear()
+            _pendingTrustFlow.value = null
+        }
         handshakeTarget = null
         pendingIdentity = null
         sessionKeys = null
@@ -546,47 +580,13 @@ class AudioService : Service() {
                                 val offer = SecureSession.parseOffer(data, len)
                                 if (offer == null || !SecureSession.verifyOffer(offer)) {
                                     log("Oferta segura inválida. Ignorada.")
-                                } else {
-                                    val pinned = TrustStore.pinned(this@AudioService)
-                                    if (pinned != null && !pinned.contentEquals(offer.identityPublic)) {
-                                        failSecurity(
-                                            "Este PC no coincide con el vínculo seguro. " +
-                                                "Olvídalo en Ajustes y vuelve a conectar."
-                                        )
-                                    } else {
-                                        val activeConfig = currentActiveConfig
-                                            ?: AudioConfig(4, 160000, 8)
-                                        val handshake = SecureSession.createHandshake(
-                                            offer,
-                                            activeConfig.bitrate,
-                                            activeConfig.complexity
-                                        )
-                                        if (handshake == null) {
-                                            log("No se pudo iniciar el cifrado.")
-                                        } else {
-                                            // First use is only pinned once the server
-                                            // proves it holds the ephemeral key behind
-                                            // this offer (authenticated READY/audio).
-                                            pendingIdentity = handshake.identityPublic
-                                            val connect = DatagramPacket(
-                                                handshake.connectPacket,
-                                                handshake.connectPacket.size,
-                                                packet.address,
-                                                12345
-                                            )
-                                            socket.send(connect)
-                                            sessionKeys = handshake.keys
-                                            handshakeTarget = packet.address
-                                            handshakeStartedAt = System.currentTimeMillis()
-                                            _isSearchingFlow.value = true
-                                            lastAudioTime.set(System.currentTimeMillis())
-                                            configRetryCount.set(0)
-                                            Log.i(
-                                                "AS2P_Diag",
-                                                "[Conn] Secure handshake sent to ${packet.address}"
-                                            )
-                                        }
+                                } else if (isTrustedOrApproved(offer.identityPublic)) {
+                                    if (beginHandshake(offer, packet.address)) {
+                                        lastAudioTime.set(System.currentTimeMillis())
+                                        configRetryCount.set(0)
                                     }
+                                } else if (!isRejected(offer.identityPublic)) {
+                                    offerForUserConfirmation(offer, packet.address)
                                 }
                             }
                         } else if (SecureSession.hasControlPrefix(data, len)) {
@@ -910,9 +910,10 @@ class AudioService : Service() {
         // the ephemeral key behind the signed offer. Pinning on the first
         // unauthenticated offer would let any LAN host lock out the real PC.
         pendingIdentity?.let { identity ->
-            if (TrustStore.pinned(this) == null) {
-                TrustStore.pin(this, identity)
-            }
+            // Every authenticated connection refreshes the compatible-device
+            // history (last IP, last time, connection count). First use is
+            // only saved once READY/audio proves the server owns the key.
+            TrustStore.remember(this, identity, address.hostAddress)
         }
         pendingIdentity = null
         serverAddress = address
@@ -928,15 +929,113 @@ class AudioService : Service() {
         )
     }
 
+    /** True when this PC is in the compatibility history or was approved now. */
+    private fun isTrustedOrApproved(identity: ByteArray): Boolean {
+        if (TrustStore.isTrusted(this@AudioService, identity)) return true
+        val key = TrustStore.key(identity)
+        return synchronized(trustLock) { sessionApprovedIdentities.contains(key) }
+    }
+
+    private fun isRejected(identity: ByteArray): Boolean {
+        val key = TrustStore.key(identity)
+        return synchronized(trustLock) { rejectedIdentities.contains(key) }
+    }
+
     /**
-     * Stops the session when the pinned PC identity changed. A new connection
-     * requires the explicit "Olvidar PC" action, so a silent impersonation does
-     * not replace the trusted identity on its own.
+     * Starts the encrypted handshake with a verified offer. Safe to call from
+     * the receiver loop or from the UI thread after the user approves a new PC.
      */
-    private fun failSecurity(message: String) {
-        _securityNoticeFlow.value = message
-        log(message)
-        stopSelf()
+    private fun beginHandshake(
+        offer: SecureSession.Offer,
+        address: InetAddress
+    ): Boolean {
+        synchronized(trustLock) {
+            if (!isRunning || serverAddress != null || handshakeTarget != null) return false
+            val activeConfig = currentActiveConfig ?: AudioConfig(4, 160000, 8)
+            val handshake = SecureSession.createHandshake(
+                offer,
+                activeConfig.bitrate,
+                activeConfig.complexity
+            )
+            if (handshake == null) {
+                log("No se pudo iniciar el cifrado.")
+                return false
+            }
+            // First use enters the history only once authenticated READY/audio
+            // proves the server holds the ephemeral key behind this signed offer.
+            pendingIdentity = handshake.identityPublic
+            val connect = DatagramPacket(
+                handshake.connectPacket,
+                handshake.connectPacket.size,
+                address,
+                12345
+            )
+            return try {
+                // The server binds replies to its listening port and the
+                // receiver socket is parked in receive(), so send the CONNECT
+                // from a short-lived socket. Any source port is accepted from
+                // the already discovered phone IP.
+                DatagramSocket().use { it.send(connect) }
+                sessionKeys = handshake.keys
+                handshakeTarget = address
+                handshakeStartedAt = System.currentTimeMillis()
+                _isSearchingFlow.value = true
+                Log.i("AS2P_Diag", "[Conn] Secure handshake sent to $address")
+                true
+            } catch (e: Exception) {
+                log("No se pudo enviar el saludo seguro: ${e.message}")
+                false
+            }
+        }
+    }
+
+    /**
+     * Holds a verified offer from a PC that is not in the history and asks the
+     * user whether to trust it. Discovery stays active while the dialog is open.
+     */
+    private fun offerForUserConfirmation(offer: SecureSession.Offer, address: InetAddress) {
+        synchronized(trustLock) {
+            if (pendingTrustOffer != null) return
+            pendingTrustOffer = offer
+            pendingTrustAddress = address
+            val fingerprint = TrustStore.fingerprint(offer.identityPublic) ?: "desconocida"
+            _pendingTrustFlow.value = PendingTrustRequest(
+                fingerprint = fingerprint,
+                address = address.hostAddress ?: "red local",
+                knownDevices = TrustStore.devices(this@AudioService).size
+            )
+        }
+        log("Ordenador nuevo detectado; esperando confirmación del usuario")
+    }
+
+    /** Applies the user's answer to the unknown-PC dialog. */
+    private fun handleTrustDecision(accept: Boolean) {
+        val offer: SecureSession.Offer?
+        val address: InetAddress?
+        synchronized(trustLock) {
+            offer = pendingTrustOffer
+            address = pendingTrustAddress
+            pendingTrustOffer = null
+            pendingTrustAddress = null
+            _pendingTrustFlow.value = null
+            if (offer != null) {
+                val key = TrustStore.key(offer.identityPublic)
+                if (accept) {
+                    sessionApprovedIdentities.add(key)
+                    rejectedIdentities.remove(key)
+                } else {
+                    rejectedIdentities.add(key)
+                }
+            }
+        }
+        if (offer == null || address == null) return
+        if (!accept) {
+            log("Ordenador nuevo rechazado por el usuario")
+            return
+        }
+        if (beginHandshake(offer, address)) {
+            log("Conectando al ordenador autorizado ${address.hostAddress}")
+        }
     }
 
     /**
@@ -961,9 +1060,10 @@ class AudioService : Service() {
     /**
      * Asks the server to resend the packet carrying [tick].
      *
-     * Called from the native decode thread the moment a gap is detected, so this
-     * must not block. It reuses a dedicated socket instead of the receiver,
-     * because the receiver is parked in a blocking `receive()`.
+     * Called from the native decode thread as soon as a later packet reveals a
+     * missing tick ahead of playback, so this must not block. It reuses a
+     * dedicated socket instead of the receiver, because the receiver is parked
+     * in a blocking `receive()`.
      *
      * A small in-flight budget keeps a long burst of gaps from flooding the
      * server; the native side already caps each gap at 8 requests.
@@ -1187,6 +1287,11 @@ class AudioService : Service() {
         resendSocket?.close()
         resendSocket = null
         resendTarget = null
+        synchronized(trustLock) {
+            pendingTrustOffer = null
+            pendingTrustAddress = null
+            _pendingTrustFlow.value = null
+        }
         releasePowerLocks()
         abandonAudioFocus()
         _serviceState.value = false

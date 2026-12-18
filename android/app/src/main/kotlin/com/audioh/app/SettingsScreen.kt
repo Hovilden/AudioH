@@ -101,6 +101,7 @@ fun SettingsScreen(
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
     onForgetTrust: () -> Unit,
+    onForgetDevice: (String) -> Unit,
     trustVersion: Int = 0,
     startInPersonalization: Boolean = false,
     enableBackHandler: Boolean = true
@@ -153,6 +154,7 @@ fun SettingsScreen(
                         onOpenHelp = onOpenHelp,
                         onOpenAbout = onOpenAbout,
                         onForgetTrust = onForgetTrust,
+                        onForgetDevice = onForgetDevice,
                         trustVersion = trustVersion
                     )
 
@@ -278,6 +280,7 @@ private fun GeneralTab(
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
     onForgetTrust: () -> Unit,
+    onForgetDevice: (String) -> Unit,
     trustVersion: Int
 ) {
     val context = LocalContext.current
@@ -386,7 +389,7 @@ private fun GeneralTab(
         }
 
         Spacer(Modifier.height(12.dp))
-        SecurityCard(trustVersion, onForgetTrust)
+        SecurityCard(trustVersion, onForgetTrust, onForgetDevice)
 
         Spacer(Modifier.height(12.dp))
         SettingsCard(title = "Sobre AudioH", hint = "Creador, términos, créditos y versión") {
@@ -402,14 +405,21 @@ private fun GeneralTab(
 }
 
 @Composable
-private fun SecurityCard(trustVersion: Int, onForgetTrust: () -> Unit) {
+private fun SecurityCard(
+    trustVersion: Int,
+    onForgetTrust: () -> Unit,
+    onForgetDevice: (String) -> Unit
+) {
     val context = LocalContext.current
     val palette = LocalAudioHPalette.current
-    val pinned = remember(trustVersion) { TrustStore.pinned(context) }
-    val fingerprint = remember(trustVersion) { TrustStore.fingerprint(pinned) }
+    val devices = remember(trustVersion) { TrustStore.devices(context) }
     SettingsCard(
         title = "Seguridad",
-        hint = if (pinned != null) "Tu PC está vinculado a este teléfono" else "Aún no hay un PC vinculado"
+        hint = when (devices.size) {
+            0 -> "Aún no hay un PC vinculado"
+            1 -> "1 dispositivo compatible en tu historial"
+            else -> "${devices.size} dispositivos compatibles en tu historial"
+        }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -426,7 +436,7 @@ private fun SecurityCard(trustVersion: Int, onForgetTrust: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("Cifrado de sesión", color = palette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = fingerprint?.let { "PC verificado · $it" } ?: "Sin PC vinculado todavía",
+                    text = "Los ordenadores conocidos se guardan por huella",
                     color = palette.muted,
                     fontSize = 9.sp,
                     maxLines = 1,
@@ -434,11 +444,123 @@ private fun SecurityCard(trustVersion: Int, onForgetTrust: () -> Unit) {
                 )
             }
         }
-        if (pinned != null) {
+        if (devices.isEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Al conectar con un PC por primera vez, su huella se guardará aquí. Si aparece un ordenador distinto, AudioH te pedirá confirmación antes de conectar.",
+                color = palette.muted.copy(alpha = 0.85f),
+                fontSize = 9.sp,
+                lineHeight = 13.sp
+            )
+        } else {
             Spacer(Modifier.height(12.dp))
-            GhostButton("Olvidar PC y volver a confiar", onForgetTrust)
+            Text(
+                text = "DISPOSITIVOS COMPATIBLES",
+                color = palette.muted,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            devices.forEachIndexed { index, device ->
+                if (index > 0) DividerLine()
+                TrustedDeviceRow(
+                    device = device,
+                    isHabitual = index == 0,
+                    onForget = { onForgetDevice(device.identity) }
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            GhostButton(
+                text = if (devices.size > 1) "Olvidar todos los dispositivos" else "Olvidar este dispositivo",
+                onClick = onForgetTrust
+            )
         }
     }
+}
+
+@Composable
+private fun TrustedDeviceRow(
+    device: TrustStore.TrustedDevice,
+    isHabitual: Boolean,
+    onForget: () -> Unit
+) {
+    val palette = LocalAudioHPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "PC ${device.fingerprint}",
+                    color = palette.text,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (isHabitual) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(palette.accent.copy(alpha = 0.16f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "HABITUAL",
+                            color = palette.accent,
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = deviceDetail(device),
+                color = palette.muted,
+                fontSize = 8.sp,
+                lineHeight = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(palette.controlCorner))
+                .background(palette.surface2)
+                .border(1.dp, palette.border, RoundedCornerShape(palette.controlCorner))
+                .clickable { onForget() }
+                .padding(horizontal = 9.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = "OLVIDAR",
+                color = palette.muted,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.6.sp
+            )
+        }
+    }
+}
+
+private fun deviceDetail(device: TrustStore.TrustedDevice): String {
+    val parts = mutableListOf<String>()
+    device.lastIp?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+    if (device.lastSeen > 0L) {
+        val format = java.text.SimpleDateFormat("dd MMM yyyy · HH:mm", java.util.Locale.getDefault())
+        parts.add(format.format(java.util.Date(device.lastSeen)))
+    } else {
+        parts.add("Vinculado anteriormente")
+    }
+    parts.add(if (device.connections == 1) "1 conexión" else "${device.connections} conexiones")
+    return parts.joinToString(" · ")
 }
 
 @Composable

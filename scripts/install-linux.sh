@@ -20,5 +20,12 @@ fi
 echo "AudioH instalado:"
 echo "  binario:  $BIN_DIR/audioh"
 echo "  menú:     $APP_DIR/audioh.desktop"
+if [ -r /etc/ufw/ufw.conf ] && grep -q '^ENABLED=yes' /etc/ufw/ufw.conf &&
+   { [ ! -r /etc/ufw/user.rules ] || ! grep -qE -- '-p udp.*--dport 12345.*-j ACCEPT' /etc/ufw/user.rules; }; then
+  echo
+  echo "Aviso: UFW está activo y no permite UDP 12345 (AudioH)."
+  echo "Si el teléfono no encuentra el PC, ejecuta:"
+  echo "  sudo ufw allow 12345/udp comment 'AudioH'"
+fi
 echo
 echo "Asegúrate de que ~/.local/bin está en tu PATH."

@@ -36,7 +36,7 @@ La interfaz parte del icono de la app: fondo profundo, acento neón y una forma 
 - `1.3.3` — eliminación total del borde nativo de Windows y del contorno CSS; las esquinas quedan definidas solo por la silueta redondeada.
 - `1.4.0` — volumen del teléfono controlado desde la pantalla principal del PC y refuerzo de hasta +12 dB con limitador suave.
 - `1.5.0` — icono nuevo de la «A» roja con barra blanca y fondo transparente, sección **Sobre AudioH** con créditos, términos y descargo en escritorio y Android, corrección del borde residual de la ventana y revisión de estabilidad de audio, red, ajustes y app Android.
-- `1.6.0` — personalización más limpia: se elimina la imagen de fondo y los controles de vidrio (brillo de imagen, transparencia y desenfoque); los perfiles de color muestran su paleta real en los indicadores; aviso MIT completo del loader de espera; inicio con Windows revisado y corregido. Primera compilación pública para Linux en AppImage y como instalador por usuario.
+- `1.6.0` — personalización más limpia: se elimina la imagen de fondo y los controles de vidrio (brillo de imagen, transparencia y desenfoque); los perfiles de color muestran su paleta real en los indicadores; aviso MIT completo del loader de espera; inicio con Windows revisado y corregido. Primera compilación pública para Linux en AppImage y como instalador por usuario. Revisión de Android: historial de dispositivos compatibles con aviso ante un ordenador nuevo y correcciones de continuidad de audio (despertar del decodificador y retransmisión anticipada).
 
 ## Descargas
 
@@ -107,7 +107,7 @@ Los hashes SHA-256 de cada entrega están en `SHA256SUMS.txt` dentro de la relea
 | Plataforma | Requisitos |
 |---|---|
 | Windows 10/11 | x64. Instalador NSIS o ZIP portable. WebView2 (el instalador incluye el bootstrapper). Permite UDP 12345 en el firewall (red privada). |
-| Linux (x64) | X11 o Wayland. AppImage con FUSE 2 (o `--appimage-extract-and-run`) o instalador `.tar.gz`. PulseAudio o PipeWire con `parec` (`libpulse` / `pulseaudio-utils` / `pipewire-pulse`). Para compilar: Tauri 2 con WebKitGTK 4.1. |
+| Linux (x64) | X11 o Wayland. AppImage con FUSE 2 (o `--appimage-extract-and-run`) o instalador `.tar.gz`. PulseAudio o PipeWire con `parec` (`libpulse` / `pulseaudio-utils` / `pipewire-pulse`). Permite UDP 12345 en el cortafuegos (red privada). Para compilar: Tauri 2 con WebKitGTK 4.1. |
 | Android | Android 9.0 o superior (API 28). |
 
 El PC y el teléfono deben estar en la **misma red**: Wi-Fi, punto de acceso del teléfono o USB tethering.
@@ -117,7 +117,7 @@ El PC y el teléfono deben estar en la **misma red**: Wi-Fi, punto de acceso del
 
 ## Seguridad
 
-Cada conexión negocia claves efímeras P-256 y cifra el audio y los paquetes de control con AES-256-GCM. La oferta del PC va firmada con una identidad persistente; Android la fija la primera vez y rechaza un PC distinto después. El servidor solo acepta peers de red privada, puede limitarse a una única IP, fija un cliente, valida la IP de control, limita su frecuencia, usa socket exclusivo en Windows, aplica timeout de sesión y ejecuta la interfaz con CSP estricta y permisos Tauri mínimos. El instalador es por usuario y no eleva privilegios.
+Cada conexión negocia claves efímeras P-256 y cifra el audio y los paquetes de control con AES-256-GCM. La oferta del PC va firmada con una identidad persistente; Android guarda un historial de dispositivos compatibles con su huella y, si detecta un ordenador que no está en la lista, pide confirmación («Este no es tu dispositivo habitual») antes de confiar en él. En **Ajustes → Seguridad** se pueden revisar u olvidar dispositivos concretos. El servidor solo acepta peers de red privada, puede limitarse a una única IP, fija un cliente, valida la IP de control, limita su frecuencia, usa socket exclusivo en Windows, aplica timeout de sesión y ejecuta la interfaz con CSP estricta y permisos Tauri mínimos. El instalador es por usuario y no eleva privilegios.
 
 El primer emparejamiento es TOFU: si alguien intercepta esa primera conexión podría suplantar al PC. A partir de ahí, el pin detecta el cambio. Los detalles, riesgos residuales y recomendaciones están en [SECURITY.md](SECURITY.md).
 
@@ -143,10 +143,19 @@ El primer emparejamiento es TOFU: si alguien intercepta esa primera conexión po
 
 - Comprueba que el PC y el teléfono están en la misma red.
 - Permite **UDP 12345** de entrada y salida en el firewall del PC.
+- En Linux, comprueba que el cortafuegos no bloquea UDP 12345. Con **UFW**:
+  ```bash
+  sudo ufw allow 12345/udp comment 'AudioH'
+  ```
+  Con **firewalld**:
+  ```bash
+  sudo firewall-cmd --permanent --add-port=12345/udp && sudo firewall-cmd --reload
+  ```
 - En Linux, verifica que `parec` funciona:
   ```bash
   parec --raw --format=float32le --rate=48000 --channels=2 --device=@DEFAULT_MONITOR@ | wc -c
   ```
+- Si Android muestra **«Este no es tu dispositivo habitual»**, es un PC cuya huella no está en el historial del teléfono (por ejemplo, tras cambiar de ordenador o reinstalar el sistema). Acepta solo si reconoces ese PC; también puedes gestionar la lista en **Ajustes → Seguridad**.
 - En Android, pulsa **Ajustes → General → Batería sin límites** para abrir el diálogo del sistema y eximir AudioH de la optimización de batería. Si tu fabricante oculta ese diálogo, el botón abre la ficha de AudioH para desactivar la restricción de batería o actividad en segundo plano.
 - Si el audio entrecorta, sube el preset a **Alta calidad** o usa USB tethering.
 - Windows Defender o SmartScreen pueden advertir al abrir un `.exe` sin firma comercial. El binario se compila desde este código; puedes revisarlo y compilarlo tú mismo.

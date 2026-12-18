@@ -128,6 +128,116 @@ fun AudioHDialog(
 }
 
 @Composable
+fun TrustRequestDialog(
+    request: PendingTrustRequest,
+    onAccept: () -> Unit,
+    onReject: () -> Unit
+) {
+    val palette = LocalAudioHPalette.current
+    AudioHDialog(title = "Ordenador nuevo", onDismiss = onReject) {
+        Text(
+            text = "Este no es tu dispositivo habitual.",
+            color = palette.text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Black
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = buildString {
+                append("Se ha encontrado un ordenador en tu red local (${request.address}) ")
+                if (request.knownDevices > 0) {
+                    append("que no coincide con ")
+                    append(
+                        if (request.knownDevices == 1) "tu dispositivo compatible"
+                        else "tus ${request.knownDevices} dispositivos compatibles"
+                    )
+                    append(" de tu historial.\n\n")
+                } else {
+                    append("que aún no está en tu historial de dispositivos compatibles.\n\n")
+                }
+                append("¿Deseas confiar en este ordenador y conectarte a él?")
+            },
+            color = palette.muted,
+            fontSize = 10.sp,
+            lineHeight = 15.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(palette.corner))
+                .background(palette.surface2)
+                .border(1.dp, palette.border, RoundedCornerShape(palette.corner))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Column {
+                Text(
+                    text = "HUELLA DEL ORDENADOR",
+                    color = palette.muted,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.2.sp
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = request.fingerprint,
+                    color = palette.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.8.sp
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Si no reconoces este ordenador o no estás en una red de confianza, pulsa Cancelar. No se guardará en tu historial.",
+            color = palette.muted.copy(alpha = 0.8f),
+            fontSize = 9.sp,
+            lineHeight = 14.sp
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(palette.controlCorner))
+                    .background(palette.surface2)
+                    .border(1.dp, palette.border, RoundedCornerShape(palette.controlCorner))
+                    .clickable { onReject() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "CANCELAR",
+                    color = palette.muted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.8.sp
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(palette.controlCorner))
+                    .background(palette.accent)
+                    .clickable { onAccept() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "CONFIAR Y CONECTAR",
+                    color = palette.onAccent,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun HelpDialog(onDismiss: () -> Unit) {
     val palette = LocalAudioHPalette.current
     AudioHDialog(title = "Cómo conectar AudioH", onDismiss = onDismiss) {

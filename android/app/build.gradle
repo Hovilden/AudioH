@@ -9,7 +9,7 @@ android {
     ndkVersion "25.1.8937393"
 
     // è‡ªå‹•ç”Ÿæˆç‰ˆæœ¬è™Ÿ (yyMMddHHmm)
-    def releaseVersionCode = 26121700
+    def releaseVersionCode = 26121800
 
     // Release signing: the private key is NOT in this repository.
     // See RELEASING.md for how to create it, back it up and restore it.
